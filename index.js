@@ -45,9 +45,9 @@ function ensureStartUsers(fresh) {
       db.users.push(u);
     } else {
       u.passHash = sha(s.password);      // пароль всегда восстановим
-      delete u.pass;                      // убираем открытый текст из старых версий
+      delete u.pass;                     // убираем открытый текст из старых версий
       if (s.admin) u.admin = true;
-      if (s.verified) u.verified = true;  // галочка Тимофея неснимаема
+      if (s.verified) u.verified = true; // галочка Тимофея неснимаема
     }
   }
   if (fresh && db.posts.length === 0) {
@@ -358,4 +358,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.on('error', e => console.error('Ошибка сервера:', e.message));
+
+loadDb();
+ensureStartUsers(true);
 server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT));
