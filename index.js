@@ -1,389 +1,361 @@
 // ============================================
-//  Интбук — сервер на чистом Node.js (без зависимостей)
+// Интбук — сервер. Чистый Node.js, без пакетов.
+// Запуск: node index.js  (порт 8080)
 // ============================================
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Порт: хостинг передаёт его в переменной окружения PORT.
-// Если переменной нет (локальный запуск) — используем 8080.
-const PORT = parseInt(process.env.PORT || '8080', 10);
-const HOST = '0.0.0.0'; // слушаем все интерфейсы, иначе извне недоступен
+const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
+const DAY = 24 * 60 * 60 * 1000;
 
-function hashPassword(p) {
-  return crypto.createHash('sha256').update('intbook:' + p).digest('hex');
-}
-function newToken() {
-  return crypto.randomBytes(24).toString('hex');
-}
+const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
+const uid = () => crypto.randomBytes(8).toString('hex');
 
-// ---------- База данных ----------
-let db;
-function loadDB() {
+const START_USERS = [
+  { name: 'Тимофей', login: 'Tim',   password: 'Px+j812ba1', admin: true,  verified: true  },
+  { name: 'Юлия',    login: 'yulia', password: '2014',       admin: false, verified: false },
+  { name: 'Антон',   login: 'tosha', password: 'Kilka',      admin: false, verified: false },
+];
+
+let db = { users: [], posts: [], stories: [], messages: [], tokens: {} };
+
+// ---------- база данных ----------
+function loadDb() {
   try {
-    db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-  } catch (e) {
-    db = null;
-  }
-  if (!db || !Array.isArray(db.users)) {
-    db = { users: [], posts: [], stories: [], messages: [], tokens: {}, seq: 1 };
-    const now = Date.now();
-    const mk = (name, login, pass, opts) => {
-      opts = opts || {};
-      const u = {
-        id: db.seq++, name, login, passHash: hashPassword(pass),
-        bio: opts.bio || '', color: opts.color || '#3b5998',
-        verified: !!opts.verified, banned: false, admin: !!opts.admin,
-        createdAt: now
-      };
+    const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    db = { users: [], posts: [], stories: [], messages: [], tokens: {}, ...data };
+  } catch (e) { /* файла нет — создадим при первом сохранении */ }
+}
+
+function saveDb() {
+  try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
+  catch (e) { console.error('Не удалось сохранить базу:', e.message); }
+}
+
+// Самолечение: три стартовых аккаунта всегда входят
+function ensureStartUsers(fresh) {
+  for (const s of START_USERS) {
+    let u = db.users.find(x => x.login.toLowerCase() === s.login.toLowerCase());
+    if (!u) {
+      u = { id: uid(), name: s.name, login: s.login, passHash: sha(s.password),
+            admin: s.admin, verified: s.verified, banned: false, bio: '', createdAt: Date.now() };
       db.users.push(u);
-      return u;
-    };
-    const tim = mk('Тимофей', 'Tim', 'Px+j812ba1', {
-      verified: true, admin: true, color: '#3b5998', bio: 'Администратор Интбука. Основатель Kolomin Studio.'
-    });
-    const yulia = mk('Юлия', 'yulia', '2014', { color: '#a359a0', bio: 'Привет! Я Юлия.' });
-    mk('Антон', 'tosha', 'Kilka', { color: '#4e8a4e', bio: 'Тут был Антон.' });
-    db.posts.push({
-      id: db.seq++, userId: tim.id,
-      text: 'Добро пожаловать в Интбук! Регистрируйтесь, выкладывайте посты и истории 🎉',
-      likes: [db.users[1].id],
-      comments: [{ userId: db.users[1].id, text: 'Отличный старт!', createdAt: now }],
-      createdAt: now - 120000
-    });
-    db.posts.push({
-      id: db.seq++, userId: db.users[1].id,
-      text: 'Привет всем! Кто уже здесь?',
-      likes: [tim.id], comments: [], createdAt: now - 60000
-    });
-    saveDB();
-    console.log('База данных создана, аккаунты: Tim, yulia, tosha');
+    } else {
+      u.passHash = sha(s.password);      // пароль всегда восстановим
+      delete u.pass;                      // убираем открытый текст из старых версий
+      if (s.admin) u.admin = true;
+      if (s.verified) u.verified = true;  // галочка Тимофея неснимаема
+    }
   }
-}
-function saveDB() {
-  try {
-    fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
-  } catch (e) {
-    console.error('Ошибка сохранения базы:', e.message);
+  if (fresh && db.posts.length === 0) {
+    const now = Date.now();
+    db.posts.push({
+      id: uid(), author: 'Tim',
+      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории и общаться в личных сообщениях.',
+      time: now, likes: ['yulia'],
+      comments: [{ author: 'yulia', text: 'Отличная соцсеть!', time: now }]
+    });
   }
+  saveDb();
 }
 
-// ---------- Утилиты ----------
-function json(res, code, obj) {
-  const body = JSON.stringify(obj);
-  res.writeHead(code, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
+function activeStories() { return db.stories.filter(s => Date.now() - s.time < DAY); }
+function pub(u) { return { name: u.name, login: u.login, verified: !!u.verified, admin: !!u.admin, bio: u.bio || '' }; }
+function findUser(login) {
+  const l = String(login).toLowerCase();
+  return db.users.find(u => u.login.toLowerCase() === l) || null;
+}
+
+function postView(post, me) {
+  const author = findUser(post.author) || { name: post.author, login: post.author, verified: false };
+  return {
+    id: post.id, text: post.text, time: post.time,
+    likes: post.likes.length,
+    likedByMe: post.likes.includes(me.login),
+    canDelete: post.author === me.login || me.admin,
+    comments: post.comments.map(c => {
+      const a = findUser(c.author) || { name: c.author, login: c.author, verified: false };
+      return { author: pub(a), text: c.text, time: c.time };
+    }),
+    author: pub(author)
+  };
+}
+function storiesView(me) {
+  return activeStories().map(s => {
+    const author = findUser(s.author) || { name: s.author, login: s.author, verified: false };
+    return { id: s.id, text: s.text, gradient: s.gradient, time: s.time, mine: s.author === me.login, author: pub(author) };
   });
-  res.end(body);
+}
+
+// ---------- вспомогательное ----------
+function send(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.end(JSON.stringify(obj));
 }
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => {
-      data += c;
-      if (data.length > 1000000) { req.destroy(); resolve({}); }
-    });
-    req.on('end', () => {
-      try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); }
-    });
+    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
 }
-function pubUser(u) {
-  if (!u) return null;
-  return {
-    id: u.id, name: u.name, login: u.login, bio: u.bio, color: u.color,
-    verified: !!u.verified, admin: !!u.admin, banned: !!u.banned,
-    createdAt: u.createdAt
-  };
-}
 function authUser(req) {
-  const t = String(req.headers['x-token'] || '').trim();
-  if (!t) return null;
-  const uid = db.tokens[t];
-  if (!uid) return null;
-  const u = db.users.find(x => x.id === uid);
-  if (!u || u.banned) return null;
-  return u;
+  const t = req.headers['x-token'] || '';
+  const login = db.tokens[t];
+  if (!login) return null;
+  return db.users.find(u => u.login === login) || null;
 }
-function postView(p) {
-  const author = db.users.find(u => u.id === p.userId);
-  return {
-    id: p.id, text: p.text, likes: p.likes || [], createdAt: p.createdAt,
-    author: pubUser(author),
-    comments: (p.comments || []).map(c => ({
-      id: c.id, text: c.text, createdAt: c.createdAt,
-      author: pubUser(db.users.find(u => u.id === c.userId))
-    }))
-  };
-}
-function storyView(s) {
-  return {
-    id: s.id, text: s.text, gradient: s.gradient, createdAt: s.createdAt,
-    author: pubUser(db.users.find(u => u.id === s.userId))
-  };
+function issueToken(user) {
+  const token = crypto.randomBytes(24).toString('hex');
+  db.tokens[token] = user.login;
+  return token;
 }
 
-// ---------- HTTP-сервер ----------
+// ---------- сервер ----------
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, 'http://x');
-    if (url.pathname.startsWith('/api/')) {
-      await handleAPI(req, res, url);
-    } else if (req.method === 'GET') {
+    const u = new URL(req.url, 'http://localhost');
+    const p = u.pathname;
+
+    if (req.method === 'GET' && (p === '/' || p === '/index.html')) {
       fs.readFile(path.join(__dirname, 'index.html'), (err, data) => {
-        if (err) { json(res, 500, { error: 'index.html не найден рядом с index.js' }); return; }
+        if (err) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+          res.end('index.html не найден рядом с index.js');
+          return;
+        }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(data);
       });
-    } else {
-      json(res, 404, { error: 'Не найдено' });
+      return;
     }
+
+    if (!p.startsWith('/api/')) { send(res, 404, { error: 'Не найдено' }); return; }
+
+    const body = await readBody(req);
+    const me = authUser(req);
+
+    // ---- регистрация ----
+    if (req.method === 'POST' && p === '/api/register') {
+      const name = String(body.name || '').trim().slice(0, 40);
+      const login = String(body.login || '').trim();
+      const password = String(body.password || '');
+      if (!name) return send(res, 400, { error: 'Введите имя' });
+      if (!/^[A-Za-z0-9_]{3,20}$/.test(login)) return send(res, 400, { error: 'Логин: 3–20 символов, латиница, цифры и _' });
+      if (password.length < 4) return send(res, 400, { error: 'Пароль минимум 4 символа' });
+      if (findUser(login)) return send(res, 400, { error: 'Этот логин уже занят' });
+      const user = { id: uid(), name, login, passHash: sha(password), admin: false, verified: false, banned: false, bio: '', createdAt: Date.now() };
+      db.users.push(user);
+      const token = issueToken(user);
+      saveDb();
+      return send(res, 200, { token, user: pub(user) });
+    }
+
+    // ---- вход ----
+    if (req.method === 'POST' && p === '/api/login') {
+      const login = String(body.login || '').trim();
+      const password = String(body.password || '');
+      const user = findUser(login);
+      if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
+      if (user.banned) return send(res, 403, { error: 'Аккаунт заблокирован администратором' });
+      if (typeof user.pass === 'string' && user.pass) {           // миграция старой базы
+        if (user.pass === password) { user.passHash = sha(password); delete user.pass; }
+        else return send(res, 401, { error: 'Неверный логин или пароль' });
+      } else if (user.passHash !== sha(password)) {
+        return send(res, 401, { error: 'Неверный логин или пароль' });
+      }
+      const token = issueToken(user);
+      saveDb();
+      return send(res, 200, { token, user: pub(user) });
+    }
+
+    if (!me) return send(res, 401, { error: 'Войдите в аккаунт' });
+
+    // ---- я ----
+    if (req.method === 'GET' && p === '/api/me') return send(res, 200, { user: pub(me) });
+
+    // ---- лента ----
+    if (req.method === 'GET' && p === '/api/feed') {
+      const posts = db.posts.slice().sort((a, b) => b.time - a.time).map(x => postView(x, me));
+      return send(res, 200, { posts, stories: storiesView(me) });
+    }
+
+    if (req.method === 'POST' && p === '/api/posts') {
+      const text = String(body.text || '').trim().slice(0, 1000);
+      if (!text) return send(res, 400, { error: 'Пост не может быть пустым' });
+      const post = { id: uid(), author: me.login, text, time: Date.now(), likes: [], comments: [] };
+      db.posts.push(post);
+      saveDb();
+      return send(res, 200, { post: postView(post, me) });
+    }
+
+    let m;
+    if (req.method === 'POST' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/like$/))) {
+      const post = db.posts.find(x => x.id === m[1]);
+      if (!post) return send(res, 404, { error: 'Пост не найден' });
+      const i = post.likes.indexOf(me.login);
+      if (i === -1) post.likes.push(me.login); else post.likes.splice(i, 1);
+      saveDb();
+      return send(res, 200, { likes: post.likes.length, likedByMe: i === -1 });
+    }
+
+    if (req.method === 'POST' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/comment$/))) {
+      const post = db.posts.find(x => x.id === m[1]);
+      if (!post) return send(res, 404, { error: 'Пост не найден' });
+      const text = String(body.text || '').trim().slice(0, 500);
+      if (!text) return send(res, 400, { error: 'Пустой комментарий' });
+      post.comments.push({ author: me.login, text, time: Date.now() });
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)$/))) {
+      const idx = db.posts.findIndex(x => x.id === m[1]);
+      if (idx === -1) return send(res, 404, { error: 'Пост не найден' });
+      if (db.posts[idx].author !== me.login && !me.admin) return send(res, 403, { error: 'Можно удалять только свои посты' });
+      db.posts.splice(idx, 1);
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- истории ----
+    if (req.method === 'GET' && p === '/api/stories') return send(res, 200, { stories: storiesView(me) });
+
+    if (req.method === 'POST' && p === '/api/stories') {
+      const text = String(body.text || '').trim().slice(0, 200);
+      const gradient = ['1','2','3','4','5'].includes(String(body.gradient)) ? String(body.gradient) : '1';
+      if (!text) return send(res, 400, { error: 'История не может быть пустой' });
+      db.stories = activeStories(); // выкинуть протухшие
+      db.stories.push({ id: uid(), author: me.login, text, gradient, time: Date.now() });
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- поиск ----
+    if (req.method === 'GET' && p === '/api/search') {
+      const q = (u.searchParams.get('q') || '').trim().toLowerCase();
+      if (!q) return send(res, 200, { users: [] });
+      const users = db.users
+        .filter(x => !x.banned && (x.name.toLowerCase().includes(q) || x.login.toLowerCase().includes(q)))
+        .map(pub);
+      return send(res, 200, { users });
+    }
+
+    // ---- профиль ----
+    if (req.method === 'GET' && (m = p.match(/^\/api\/profile\/(.+)$/))) {
+      const target = findUser(decodeURIComponent(m[1]));
+      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+      const posts = db.posts.filter(x => x.author === target.login)
+        .sort((a, b) => b.time - a.time).map(x => postView(x, me));
+      return send(res, 200, { user: pub(target), banned: !!target.banned, posts });
+    }
+
+    if (req.method === 'POST' && p === '/api/profile') {
+      if (body.name !== undefined) { const n = String(body.name).trim().slice(0, 40); if (n) me.name = n; }
+      if (body.bio !== undefined) me.bio = String(body.bio).slice(0, 200);
+      saveDb();
+      return send(res, 200, { user: pub(me) });
+    }
+
+    // ---- смена пароля ----
+    if (req.method === 'POST' && p === '/api/password') {
+      const oldP = String(body.oldPassword || '');
+      const newP = String(body.newPassword || '');
+      let ok = (typeof me.pass === 'string' && me.pass === oldP);
+      if (ok) delete me.pass;
+      else ok = me.passHash === sha(oldP);
+      if (!ok) return send(res, 400, { error: 'Старый пароль неверный' });
+      if (newP.length < 4) return send(res, 400, { error: 'Новый пароль минимум 4 символа' });
+      me.passHash = sha(newP);
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- сообщения ----
+    if (req.method === 'GET' && p === '/api/messages') {
+      const dialogs = {};
+      for (const msg of db.messages) {
+        if (msg.from !== me.login && msg.to !== me.login) continue;
+        const partner = msg.from === me.login ? msg.to : msg.from;
+        if (!dialogs[partner] || dialogs[partner].time < msg.time)
+          dialogs[partner] = { partner, text: msg.text, time: msg.time, fromMe: msg.from === me.login };
+      }
+      const list = Object.values(dialogs).sort((a, b) => b.time - a.time).map(d => {
+        const pi = findUser(d.partner);
+        return { ...d, partnerInfo: pi ? pub(pi) : { name: d.partner, login: d.partner, verified: false } };
+      });
+      return send(res, 200, { dialogs: list });
+    }
+
+    if (req.method === 'GET' && (m = p.match(/^\/api\/messages\/(.+)$/))) {
+      const partner = decodeURIComponent(m[1]);
+      const msgs = db.messages
+        .filter(x => (x.from === me.login && x.to === partner) || (x.from === partner && x.to === me.login))
+        .sort((a, b) => a.time - b.time)
+        .map(x => ({ from: x.from, text: x.text, time: x.time, fromMe: x.from === me.login }));
+      return send(res, 200, { messages: msgs });
+    }
+
+    if (req.method === 'POST' && p === '/api/messages') {
+      const to = String(body.to || '').trim();
+      const text = String(body.text || '').trim().slice(0, 1000);
+      const target = findUser(to);
+      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+      if (!text) return send(res, 400, { error: 'Пустое сообщение' });
+      db.messages.push({ id: uid(), from: me.login, to: target.login, text, time: Date.now() });
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- админка ----
+    if (p.startsWith('/api/admin/')) {
+      if (!me.admin) return send(res, 403, { error: 'Только для администратора' });
+
+      if (req.method === 'GET' && p === '/api/admin/users') {
+        return send(res, 200, { users: db.users.map(x => ({ ...pub(x), banned: !!x.banned, itIsMe: x.login === me.login })) });
+      }
+
+      const target = findUser(String(body.login || ''));
+
+      if (req.method === 'POST' && p === '/api/admin/ban') {
+        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+        if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
+        target.banned = !target.banned;
+        saveDb();
+        return send(res, 200, { banned: target.banned });
+      }
+
+      if (req.method === 'POST' && p === '/api/admin/verify') {
+        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+        target.verified = !target.verified;
+        saveDb();
+        return send(res, 200, { verified: target.verified });
+      }
+
+      if (req.method === 'POST' && p === '/api/admin/delete') {
+        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+        if (target.login === me.login) return send(res, 400, { error: 'Нельзя удалить самого себя' });
+        db.users = db.users.filter(x => x.login !== target.login);
+        db.posts = db.posts.filter(x => x.author !== target.login);
+        db.stories = db.stories.filter(x => x.author !== target.login);
+        db.messages = db.messages.filter(x => x.from !== target.login && x.to !== target.login);
+        for (const post of db.posts) post.likes = post.likes.filter(l => l !== target.login);
+        saveDb();
+        return send(res, 200, { ok: true });
+      }
+
+      return send(res, 404, { error: 'Не найдено' });
+    }
+
+    return send(res, 404, { error: 'Не найдено' });
   } catch (e) {
-    console.error('Ошибка запроса:', e.message);
-    try { json(res, 500, { error: 'Внутренняя ошибка сервера' }); } catch (e2) {}
+    try { send(res, 500, { error: 'Ошибка сервера: ' + e.message }); } catch (_) {}
   }
 });
 
-async function handleAPI(req, res, url) {
-  const p = url.pathname;
-  const m = req.method;
-  const me = authUser(req);
-  let body = {};
-  if (m === 'POST' || m === 'PUT' || m === 'DELETE') body = await readBody(req);
-  const q = url.searchParams.get('q') || '';
-
-  if (p === '/api/register' && m === 'POST') {
-    const name = String(body.name || '').trim();
-    const login = String(body.login || '').trim();
-    const pass = String(body.password || '');
-    if (!name || name.length > 50) return json(res, 400, { error: 'Укажите имя (до 50 символов)' });
-    if (!/^[A-Za-z0-9_]{3,20}$/.test(login)) return json(res, 400, { error: 'Логин: 3-20 символов, латиница, цифры и _' });
-    if (pass.length < 4) return json(res, 400, { error: 'Пароль минимум 4 символа' });
-    if (db.users.some(u => u.login.toLowerCase() === login.toLowerCase())) {
-      return json(res, 400, { error: 'Такой логин уже занят' });
-    }
-    const u = {
-      id: db.seq++, name, login, passHash: hashPassword(pass),
-      bio: '', color: '#3b5998', verified: false, banned: false, admin: false,
-      createdAt: Date.now()
-    };
-    db.users.push(u);
-    const t = newToken();
-    db.tokens[t] = u.id;
-    saveDB();
-    return json(res, 200, { token: t, user: pubUser(u) });
-  }
-
-  if (p === '/api/login' && m === 'POST') {
-    const login = String(body.login || '').trim();
-    const pass = String(body.password || '');
-    const u = db.users.find(x => x.login.toLowerCase() === login.toLowerCase());
-    if (!u || u.passHash !== hashPassword(pass)) {
-      return json(res, 401, { error: 'Неверный логин или пароль' });
-    }
-    if (u.banned) return json(res, 403, { error: 'Аккаунт заблокирован администрацией' });
-    const t = newToken();
-    db.tokens[t] = u.id;
-    saveDB();
-    return json(res, 200, { token: t, user: pubUser(u) });
-  }
-
-  if (p === '/api/logout' && m === 'POST') {
-    const t = String(req.headers['x-token'] || '').trim();
-    if (t && db.tokens[t]) { delete db.tokens[t]; saveDB(); }
-    return json(res, 200, { ok: true });
-  }
-
-  if (p === '/api/me' && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    return json(res, 200, { user: pubUser(me) });
-  }
-
-  if (p === '/api/feed' && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const posts = db.posts.slice().sort((a, b) => b.createdAt - a.createdAt).map(postView);
-    return json(res, 200, { posts });
-  }
-
-  if (p === '/api/post' && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const text = String(body.text || '').trim();
-    if (!text) return json(res, 400, { error: 'Пустой пост' });
-    if (text.length > 3000) return json(res, 400, { error: 'Слишком длинный пост' });
-    const post = { id: db.seq++, userId: me.id, text, likes: [], comments: [], createdAt: Date.now() };
-    db.posts.push(post);
-    saveDB();
-    return json(res, 200, { post: postView(post) });
-  }
-
-  const likeMatch = p.match(/^\/api\/post\/(\d+)\/like$/);
-  if (likeMatch && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const post = db.posts.find(x => x.id === Number(likeMatch[1]));
-    if (!post) return json(res, 404, { error: 'Пост не найден' });
-    const i = post.likes.indexOf(me.id);
-    if (i >= 0) post.likes.splice(i, 1); else post.likes.push(me.id);
-    saveDB();
-    return json(res, 200, { likes: post.likes });
-  }
-
-  const commentMatch = p.match(/^\/api\/post\/(\d+)\/comment$/);
-  if (commentMatch && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const post = db.posts.find(x => x.id === Number(commentMatch[1]));
-    if (!post) return json(res, 404, { error: 'Пост не найден' });
-    const text = String(body.text || '').trim();
-    if (!text) return json(res, 400, { error: 'Пустой комментарий' });
-    post.comments.push({ id: db.seq++, userId: me.id, text, createdAt: Date.now() });
-    saveDB();
-    return json(res, 200, { post: postView(post) });
-  }
-
-  const delPostMatch = p.match(/^\/api\/post\/(\d+)$/);
-  if (delPostMatch && m === 'DELETE') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const post = db.posts.find(x => x.id === Number(delPostMatch[1]));
-    if (!post) return json(res, 404, { error: 'Пост не найден' });
-    if (post.userId !== me.id && !me.admin) return json(res, 403, { error: 'Нет прав' });
-    db.posts = db.posts.filter(x => x.id !== post.id);
-    saveDB();
-    return json(res, 200, { ok: true });
-  }
-
-  if (p === '/api/stories' && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const limit = Date.now() - 24 * 3600 * 1000;
-    const stories = db.stories.filter(s => s.createdAt > limit)
-      .sort((a, b) => b.createdAt - a.createdAt).map(storyView);
-    return json(res, 200, { stories });
-  }
-  if (p === '/api/story' && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const text = String(body.text || '').trim();
-    if (!text) return json(res, 400, { error: 'Пустая история' });
-    if (text.length > 300) return json(res, 400, { error: 'Слишком длинная история' });
-    const s = { id: db.seq++, userId: me.id, text, gradient: String(body.gradient || 'g1'), createdAt: Date.now() };
-    db.stories.push(s);
-    saveDB();
-    return json(res, 200, { story: storyView(s) });
-  }
-
-  if (p === '/api/users' && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const query = q.trim().toLowerCase();
-    let list = db.users;
-    if (query) {
-      list = list.filter(u =>
-        u.name.toLowerCase().includes(query) || u.login.toLowerCase().includes(query));
-    }
-    return json(res, 200, { users: list.map(pubUser) });
-  }
-
-  const profMatch = p.match(/^\/api\/user\/([A-Za-z0-9_]+)$/);
-  if (profMatch && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const u = db.users.find(x => x.login.toLowerCase() === profMatch[1].toLowerCase());
-    if (!u) return json(res, 404, { error: 'Пользователь не найден' });
-    const posts = db.posts.filter(x => x.userId === u.id)
-      .sort((a, b) => b.createdAt - a.createdAt).map(postView);
-    return json(res, 200, { user: pubUser(u), posts });
-  }
-
-  if (p === '/api/dialogs' && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const map = {};
-    db.messages.forEach(msg => {
-      if (msg.from !== me.id && msg.to !== me.id) return;
-      const otherId = msg.from === me.id ? msg.to : msg.from;
-      if (!map[otherId] || map[otherId].createdAt < msg.createdAt) map[otherId] = msg;
-    });
-    const dialogs = Object.keys(map).map(otherId => ({
-      user: pubUser(db.users.find(u => u.id === Number(otherId))),
-      last: map[otherId]
-    })).sort((a, b) => b.last.createdAt - a.last.createdAt);
-    return json(res, 200, { dialogs });
-  }
-  const msgMatch = p.match(/^\/api\/messages\/([A-Za-z0-9_]+)$/);
-  if (msgMatch && m === 'GET') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const other = db.users.find(x => x.login.toLowerCase() === msgMatch[1].toLowerCase());
-    if (!other) return json(res, 404, { error: 'Пользователь не найден' });
-    const msgs = db.messages.filter(x =>
-      (x.from === me.id && x.to === other.id) || (x.from === other.id && x.to === me.id))
-      .sort((a, b) => a.createdAt - b.createdAt);
-    return json(res, 200, { user: pubUser(other), messages: msgs });
-  }
-  if (p === '/api/messages' && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const to = db.users.find(x => x.login.toLowerCase() === String(body.to || '').toLowerCase());
-    if (!to) return json(res, 404, { error: 'Пользователь не найден' });
-    const text = String(body.text || '').trim();
-    if (!text) return json(res, 400, { error: 'Пустое сообщение' });
-    if (text.length > 2000) return json(res, 400, { error: 'Слишком длинное сообщение' });
-    const msg = { id: db.seq++, from: me.id, to: to.id, text, createdAt: Date.now() };
-    db.messages.push(msg);
-    saveDB();
-    return json(res, 200, { message: msg });
-  }
-
-  if (p === '/api/profile' && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const name = String(body.name || '').trim();
-    const bio = String(body.bio || '').trim();
-    if (!name || name.length > 50) return json(res, 400, { error: 'Имя: 1-50 символов' });
-    if (bio.length > 300) return json(res, 400, { error: 'Био до 300 символов' });
-    me.name = name;
-    me.bio = bio;
-    saveDB();
-    return json(res, 200, { user: pubUser(me) });
-  }
-  if (p === '/api/password' && m === 'POST') {
-    if (!me) return json(res, 401, { error: 'Не авторизован' });
-    const oldPass = String(body.oldPassword || '');
-    const newPass = String(body.newPassword || '');
-    if (me.passHash !== hashPassword(oldPass)) return json(res, 400, { error: 'Старый пароль неверный' });
-    if (newPass.length < 4) return json(res, 400, { error: 'Новый пароль минимум 4 символа' });
-    me.passHash = hashPassword(newPass);
-    saveDB();
-    return json(res, 200, { ok: true });
-  }
-
-  if (p === '/api/admin/users' && m === 'GET') {
-    if (!me || !me.admin) return json(res, 403, { error: 'Только для админа' });
-    return json(res, 200, { users: db.users.map(pubUser) });
-  }
-  if (p === '/api/admin/action' && m === 'POST') {
-    if (!me || !me.admin) return json(res, 403, { error: 'Только для админа' });
-    const action = String(body.action || '');
-    const target = db.users.find(u => u.id === Number(body.userId));
-    if (!target) return json(res, 404, { error: 'Пользователь не найден' });
-    if (target.id === me.id) return json(res, 400, { error: 'Нельзя применить действие к себе' });
-    if (action === 'ban') target.banned = true;
-    else if (action === 'unban') target.banned = false;
-    else if (action === 'verify') target.verified = true;
-    else if (action === 'unverify') {
-      if (target.admin) return json(res, 400, { error: 'У админа галочку снять нельзя' });
-      target.verified = false;
-    } else if (action === 'delete') {
-      db.users = db.users.filter(u => u.id !== target.id);
-      db.posts = db.posts.filter(x => x.userId !== target.id);
-      db.stories = db.stories.filter(x => x.userId !== target.id);
-      db.messages = db.messages.filter(x => x.from !== target.id && x.to !== target.id);
-    } else return json(res, 400, { error: 'Неизвестное действие' });
-    saveDB();
-    return json(res, 200, { ok: true });
-  }
-
-  return json(res, 404, { error: 'Неизвестный API-маршрут' });
-}
-
-loadDB();
-server.listen(PORT, HOST, () => {
-  console.log('Интбук запущен: http://localhost:' + PORT);
-});
-process.on('uncaughtException', err => console.error('Ошибка:', err.message));
-process.on('unhandledRejection', err => console.error('Ошибка promise:', (err && err.message) || err));
+server.on('error', e => console.error('Ошибка сервера:', e.message));
+server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT));
