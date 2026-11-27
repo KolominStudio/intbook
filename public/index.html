@@ -1,1 +1,661 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Интбук</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Lucida Grande',Tahoma,Verdana,sans-serif;background:#e9ebee;color:#1d2129;font-size:13px}
+a{color:#365899;text-decoration:none}
+a:hover{text-decoration:underline}
+button{font-family:inherit;cursor:pointer}
+input,textarea,select{font-family:inherit;font-size:13px}
 
+/* Шапка */
+.topbar{background:#3b5998;color:#fff;padding:0 16px;position:sticky;top:0;z-index:100;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.topbar-inner{max-width:980px;margin:0 auto;display:flex;align-items:center;height:46px;gap:12px}
+.logo{color:#fff;font-size:22px;font-weight:bold;letter-spacing:-.5px;cursor:pointer}
+.logo:hover{text-decoration:none}
+.top-search{flex:1;max-width:360px;display:flex}
+.top-search input{flex:1;border:0;padding:7px 10px;border-radius:3px 0 0 3px;outline:none;background:#fff}
+.top-search button{border:0;background:#f6f7f9;border-left:1px solid #ddd;padding:0 10px;border-radius:0 3px 3px 0}
+.top-nav{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.top-nav .navlink{color:#fff;padding:6px 10px;border-radius:3px;font-size:13px;cursor:pointer;white-space:nowrap}
+.top-nav .navlink:hover{background:rgba(255,255,255,.15);text-decoration:none}
+.top-nav .navlink.active{background:#2d4373}
+.top-user{display:flex;align-items:center;gap:6px;color:#fff;font-weight:bold}
+.avatar{width:36px;height:36px;border-radius:4px;background:#4267b2;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;flex-shrink:0;object-fit:cover}
+.avatar.big{width:80px;height:80px;font-size:34px}
+.avatar.small{width:28px;height:28px;font-size:12px}
+
+/* Разметка */
+.page{max-width:980px;margin:16px auto;padding:0 12px;display:grid;grid-template-columns:220px 1fr;gap:18px;align-items:start}
+.page.full{grid-template-columns:1fr}
+.card{background:#fff;border:1px solid #dddfe2;border-radius:4px;padding:12px;margin-bottom:14px}
+.card h3{font-size:14px;color:#4b4f56;border-bottom:1px solid #e5e6e9;padding-bottom:8px;margin-bottom:8px}
+
+/* Кнопки в стиле старого FB */
+.btn{background:linear-gradient(#f6f7f9,#e9ebee);border:1px solid #ccd0d5;border-radius:3px;padding:6px 12px;font-size:13px;font-weight:bold;color:#4b4f56}
+.btn:hover{background:linear-gradient(#e9ebee,#dcdee2)}
+.btn-primary{background:linear-gradient(#4267b2,#365899);border-color:#2d4373;color:#fff}
+.btn-primary:hover{background:#365899}
+.btn-danger{color:#c0392b}
+.btn-sm{padding:3px 8px;font-size:12px}
+
+/* Лента */
+.composer textarea{width:100%;min-height:60px;resize:vertical;border:1px solid #ccd0d5;border-radius:3px;padding:8px;outline:none}
+.composer textarea:focus{border-color:#4267b2}
+.post{background:#fff;border:1px solid #dddfe2;border-radius:4px;margin-bottom:14px}
+.post-head{display:flex;gap:8px;padding:10px 12px;align-items:center}
+.post-author{font-weight:bold}
+.post-time{color:#90949c;font-size:12px}
+.post-text{padding:0 12px 10px;white-space:pre-wrap;word-wrap:break-word;line-height:1.45}
+.post-repost{border:1px solid #e5e6e9;background:#f6f7f9;border-radius:3px;margin:0 12px 10px;padding:8px}
+.post-actions{display:flex;border-top:1px solid #e9ebee}
+.post-actions .act{flex:1;text-align:center;padding:8px;cursor:pointer;color:#616770;font-weight:bold;font-size:12px}
+.post-actions .act:hover{background:#f6f7f9}
+.post-actions .act.liked{color:#4267b2}
+.comments{background:#f6f7f9;padding:8px 12px;border-top:1px solid #e9ebee;display:none}
+.comments.open{display:block}
+.comment{display:flex;gap:6px;margin-bottom:6px;align-items:flex-start}
+.comment-body{background:#fff;border:1px solid #e5e6e9;border-radius:12px;padding:5px 10px}
+.comment-form{display:flex;gap:6px;margin-top:6px}
+.comment-form input{flex:1;border:1px solid #ccd0d5;border-radius:12px;padding:5px 10px;outline:none}
+
+/* Галочка: просто синяя, без круга */
+.vbadge{color:#4da6f0;font-size:15px;cursor:pointer;margin-left:4px;line-height:1;vertical-align:middle;user-select:none}
+.vbadge:hover{transform:scale(1.12);display:inline-block}
+
+/* Истории */
+.stories-bar{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 10px;-webkit-overflow-scrolling:touch}
+.story{min-width:110px;width:110px;height:180px;border-radius:8px;position:relative;cursor:pointer;flex-shrink:0;color:#fff;display:flex;align-items:flex-end;padding:8px;font-weight:bold;font-size:13px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.story-add{background:#fff;border:1px dashed #ccd0d5;color:#4b4f56;justify-content:center;align-items:center;text-align:center;font-size:24px;display:flex;flex-direction:column;gap:4px}
+.story-add span{font-size:12px;font-weight:normal}
+.story-viewer{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2000;display:flex;align-items:center;justify-content:center}
+.story-viewer .story-full{width:min(90vw,420px);height:min(80vh,640px);border-radius:12px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;color:#fff;font-size:20px;font-weight:bold}
+.story-viewer .close-x{position:absolute;top:14px;right:18px;color:#fff;font-size:32px;cursor:pointer}
+.story-form-row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.story-form-row input{flex:1;min-width:140px;border:1px solid #ccd0d5;border-radius:3px;padding:6px 8px;outline:none}
+
+/* Сообщения */
+.msg-layout{display:grid;grid-template-columns:220px 1fr;gap:0;border:1px solid #dddfe2;border-radius:4px;background:#fff;overflow:hidden}
+.dialog{padding:10px;display:flex;gap:8px;align-items:center;cursor:pointer;border-bottom:1px solid #e9ebee}
+.dialog:hover{background:#f6f7f9}
+.dialog.active{background:#e7ebf2}
+.chat{display:flex;flex-direction:column;height:520px}
+.chat-msgs{flex:1;overflow-y:auto;padding:12px;background:#f6f7f9}
+.msg-row{margin-bottom:8px;display:flex}
+.msg-row.mine{justify-content:flex-end}
+.bubble{max-width:70%;padding:7px 11px;border-radius:14px;background:#fff;border:1px solid #e5e6e9;word-wrap:break-word}
+.msg-row.mine .bubble{background:#4267b2;color:#fff;border-color:#4267b2}
+.chat-input{display:flex;gap:6px;padding:8px;border-top:1px solid #e9ebee}
+.chat-input input{flex:1;border:1px solid #ccd0d5;border-radius:16px;padding:8px 12px;outline:none}
+
+/* Профиль */
+.profile-head{display:flex;gap:14px;align-items:center}
+.profile-head h1{font-size:22px}
+
+/* Админка */
+table.adm{width:100%;border-collapse:collapse}
+table.adm th,table.adm td{border-bottom:1px solid #e9ebee;padding:8px;text-align:left;vertical-align:middle}
+table.adm th{background:#f6f7f9;font-size:12px;color:#4b4f56}
+.banned-row{background:#fdeaea}
+
+/* Модальные окна */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:3000;padding:16px}
+.modal-overlay.active{display:flex}
+.modal{background:#fff;border-radius:6px;width:100%;max-width:400px;padding:20px;position:relative}
+.modal h2{font-size:17px;margin-bottom:12px}
+.modal .field{margin-bottom:10px}
+.modal .field input,.modal .field textarea{width:100%;border:1px solid #ccd0d5;border-radius:3px;padding:8px;outline:none}
+.modal-close{position:absolute;top:8px;right:12px;font-size:22px;color:#90949c;cursor:pointer}
+.modal-close:hover{color:#333}
+
+/* Окно верификации (тёмное, как на скриншоте) */
+.verify-window{background:#1c1c1c;border-radius:14px;width:100%;max-width:420px;padding:34px 26px 28px;text-align:center;position:relative;box-shadow:0 12px 40px rgba(0,0,0,.6)}
+.verify-icon{width:86px;height:86px;border:3px solid #4da6f0;border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 22px}
+.verify-icon svg{width:46px;height:46px;stroke:#4da6f0;stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.verify-window h2{color:#fff;font-size:24px;font-weight:700;margin-bottom:14px}
+.verify-window p{color:#b8bcc4;font-size:15px;line-height:1.5;margin-bottom:6px}
+.verify-close{position:absolute;top:12px;right:16px;color:#777;cursor:pointer;font-size:24px}
+.verify-close:hover{color:#fff}
+
+/* Приветствие с загрузкой */
+.welcome{position:fixed;inset:0;background:#3b5998;z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px}
+.welcome.hidden{display:none}
+.welcome-text{color:#fff;font-size:26px;font-weight:bold;text-align:center;padding:0 16px}
+.welcome-bar{width:240px;height:8px;background:rgba(255,255,255,.25);border-radius:4px;overflow:hidden}
+.welcome-fill{height:100%;width:0;background:#4da6f0;border-radius:4px}
+.welcome-fill.go{animation:wfill 2s linear forwards}
+@keyframes wfill{from{width:0}to{width:100%}}
+
+/* Поиск */
+.search-item{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #e9ebee;cursor:pointer}
+.search-item:hover{background:#f6f7f9}
+
+/* Подвал */
+.site-footer{max-width:980px;margin:26px auto 30px;padding:0 12px;color:#8a8d91;font-size:12px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+.site-footer .cols{display:flex;gap:14px;align-items:center;flex-wrap:wrap;justify-content:center}
+.kolgram-btn{display:inline-block;background:linear-gradient(#4267b2,#365899);border:1px solid #2d4373;color:#fff !important;padding:7px 18px;border-radius:20px;font-weight:bold;text-decoration:none !important}
+.kolgram-btn:hover{background:#2d4373}
+
+.hidden{display:none !important}
+.empty{color:#90949c;text-align:center;padding:20px}
+.error-text{color:#c0392b;font-size:12px;margin-top:6px;min-height:14px}
+.ok-text{color:#2e7d32;font-size:12px;margin-top:6px}
+
+/* Экран входа */
+.auth-wrap{max-width:380px;margin:60px auto;padding:0 12px}
+.auth-card{background:#fff;border:1px solid #dddfe2;border-radius:6px;padding:24px}
+.auth-card h1{color:#3b5998;font-size:28px;text-align:center;margin-bottom:4px}
+.auth-card .sub{text-align:center;color:#90949c;margin-bottom:18px}
+.auth-card .field{margin-bottom:12px}
+.auth-card label{display:block;font-weight:bold;color:#4b4f56;margin-bottom:4px}
+.auth-card input{width:100%;border:1px solid #ccd0d5;border-radius:4px;padding:9px;font-size:14px;outline:none}
+.auth-card input:focus{border-color:#4267b2}
+.auth-switch{text-align:center;margin-top:12px}
+.tabs{display:flex;border-bottom:2px solid #3b5998;margin-bottom:16px}
+.tabs div{flex:1;text-align:center;padding:8px;cursor:pointer;color:#90949c;font-weight:bold}
+.tabs div.active{color:#3b5998;border-bottom:3px solid #3b5998;margin-bottom:-2px}
+
+@media (max-width:760px){
+  .page{grid-template-columns:1fr}
+  .msg-layout{grid-template-columns:1fr}
+  .chat{height:380px}
+  .top-search{max-width:none}
+  .topbar-inner{flex-wrap:wrap;height:auto;padding:8px 0;row-gap:6px}
+  .top-nav{margin-left:0;width:100%;justify-content:flex-start;overflow-x:auto}
+  .avatar.big{width:60px;height:60px;font-size:24px}
+}
+</style>
+</head>
+<body>
+
+<!-- Экран входа / регистрации -->
+<div id="auth-screen" class="auth-wrap">
+  <div class="auth-card">
+    <h1>Интбук</h1>
+    <div class="sub">Помогает связываться с людьми и делиться жизнью</div>
+    <div class="tabs">
+      <div id="tab-login" class="active" data-tab="login">Вход</div>
+      <div id="tab-register" data-tab="register">Регистрация</div>
+    </div>
+    <form id="login-form">
+      <div class="field"><label>Логин</label><input id="log-login" autocomplete="username"></div>
+      <div class="field"><label>Пароль</label><input id="log-pass" type="password" autocomplete="current-password"></div>
+      <button class="btn btn-primary" style="width:100%;padding:9px">Войти</button>
+      <div class="error-text" id="log-error"></div>
+    </form>
+    <form id="register-form" class="hidden">
+      <div class="field"><label>Имя</label><input id="reg-name"></div>
+      <div class="field"><label>Логин (латиницей)</label><input id="reg-login" autocomplete="off"></div>
+      <div class="field"><label>Пароль</label><input id="reg-pass" type="password"></div>
+      <button class="btn btn-primary" style="width:100%;padding:9px">Зарегистрироваться</button>
+      <div class="error-text" id="reg-error"></div>
+    </form>
+    <div class="auth-switch"><a href="#" id="auth-switch-link">Нет аккаунта? Зарегистрируйтесь</a></div>
+  </div>
+</div>
+
+<!-- Приложение -->
+<div id="app" class="hidden">
+  <div class="topbar">
+    <div class="topbar-inner">
+      <span class="logo" data-nav="feed">Интбук</span>
+      <form class="top-search" id="search-form">
+        <input id="search-input" placeholder="Поиск людей по имени или логину">
+        <button type="submit">🔍</button>
+      </form>
+      <div class="top-nav">
+        <span class="navlink active" data-nav="feed">Лента</span>
+        <span class="navlink" data-nav="messages">Сообщения</span>
+        <span class="navlink" data-nav="profile">Профиль</span>
+        <span class="navlink hidden" id="nav-admin" data-nav="admin">Админ</span>
+        <span class="top-user" data-nav="profile"><span id="top-avatar"></span><span id="top-name"></span></span>
+        <span class="navlink" id="nav-logout">Выход</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="page" id="main-page">
+    <div id="left-col">
+      <div class="card" id="profile-mini"></div>
+      <div class="card">
+        <h3>Меню</h3>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <a href="#" data-nav="feed">📰 Лента</a>
+          <a href="#" data-nav="messages">💬 Сообщения</a>
+          <a href="#" data-nav="profile">👤 Мой профиль</a>
+          <a href="#" data-nav="admin hidden" id="menu-admin" class="hidden">🛠 Админ-панель</a>
+          <a href="#" id="open-settings">⚙️ Настройки</a>
+        </div>
+      </div>
+    </div>
+    <div id="right-col">
+      <div id="view-feed"></div>
+      <div id="view-messages" class="hidden"></div>
+      <div id="view-profile" class="hidden"></div>
+      <div id="view-admin" class="hidden"></div>
+      <div id="view-search" class="hidden"></div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    <div class="cols">
+      <span>KolGram — мессенджер от Kolomin Studio</span>
+      <a href="https://kolgram1.relaxdev.ru" target="_blank" rel="noopener" class="kolgram-btn">Перейти</a>
+      <a href="https://kolgram1.relaxdev.ru" target="_blank" rel="noopener">Kolomin Studio</a>
+    </div>
+    <div>© 2026 Интбук. Все права защищены.</div>
+  </footer>
+</div>
+
+<!-- Приветствие -->
+<div id="welcome" class="welcome hidden">
+  <div class="welcome-text">Добро пожаловать, <span id="welcome-name"></span>!</div>
+  <div class="welcome-bar"><div class="welcome-fill" id="welcome-fill"></div></div>
+</div>
+
+<!-- Окно верификации -->
+<div class="modal-overlay" id="verify-modal">
+  <div class="verify-window">
+    <span class="verify-close" id="verify-close">&times;</span>
+    <div class="verify-icon">
+      <svg viewBox="0 0 24 24"><polyline points="4.5 12.5 10 18 19.5 7"/></svg>
+    </div>
+    <h2>Верифицированный профиль</h2>
+    <p>Профиль подтверждён Командой Kolomin Studio. Он действительно принадлежит известной личности, проекту или бренду.</p>
+  </div>
+</div>
+
+<!-- Настройки -->
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal">
+    <span class="modal-close" data-close="settings-modal">&times;</span>
+    <h2>Настройки профиля</h2>
+    <div class="field"><label style="font-weight:bold">Имя</label><input id="set-name"></div>
+    <div class="field"><label style="font-weight:bold">О себе</label><textarea id="set-bio" style="width:100%;border:1px solid #ccd0d5;border-radius:3px;padding:8px;min-height:60px;resize:vertical"></textarea></div>
+    <button class="btn btn-primary" id="save-profile">Сохранить</button>
+    <div class="ok-text" id="set-ok"></div>
+    <hr style="margin:16px 0;border:0;border-top:1px solid #e5e6e9">
+    <h2 style="font-size:15px">Смена пароля</h2>
+    <div class="field"><label style="font-weight:bold">Старый пароль</label><input id="set-old" type="password"></div>
+    <div class="field"><label style="font-weight:bold">Новый пароль</label><input id="set-new" type="password"></div>
+    <button class="btn btn-primary" id="save-pass">Сменить пароль</button>
+    <div class="error-text" id="pass-error"></div>
+    <div class="ok-text" id="pass-ok"></div>
+  </div>
+</div>
+
+<!-- Просмотр истории -->
+<div class="story-viewer hidden" id="story-viewer">
+  <span class="close-x" id="story-close">&times;</span>
+  <div class="story-full" id="story-full"></div>
+</div>
+
+<script>
+const API='/api';
+let token=localStorage.getItem('ib_token')||'';
+let me=null, chatWith=null, chatTimer=null, storyTimer=null;
+
+function h(s){const d=document.createElement('div');d.textContent=(s==null?'':String(s));return d.innerHTML;}
+function $(s){return document.querySelector(s);}
+function $$(s){return document.querySelectorAll(s);}
+async function req(url,opts={}){
+  opts.headers=Object.assign({'Content-Type':'application/json'},opts.headers||{});
+  if(token)opts.headers['Authorization']='Bearer '+token;
+  const r=await fetch(url,opts);
+  let d={};try{d=await r.json()}catch(e){}
+  if(!r.ok){
+    if(r.status===401&&me){doLogout();}
+    throw new Error(d.error||'Ошибка сервера');
+  }
+  return d;
+}
+function badgeHtml(v){return v?'<span class="vbadge" title="Верифицированный профиль">✔</span>':'';}
+function initials(name){return (name||'?').trim().charAt(0).toUpperCase();}
+function avatarHtml(u,cls){
+  return '<span class="avatar '+(cls||'')+'">'+h(initials(u&&u.name))+'</span>';
+}
+function timeAgo(t){
+  const s=Math.floor((Date.now()-t)/1000);
+  if(s<60)return 'только что';
+  if(s<3600)return Math.floor(s/60)+' мин назад';
+  if(s<86400)return Math.floor(s/3600)+' ч назад';
+  return Math.floor(s/86400)+' дн назад';
+}
+
+/* ---- Переключение форм входа ---- */
+function switchAuth(tab){
+  $('#tab-login').classList.toggle('active',tab==='login');
+  $('#tab-register').classList.toggle('active',tab==='register');
+  $('#login-form').classList.toggle('hidden',tab!=='login');
+  $('#register-form').classList.toggle('hidden',tab!=='register');
+  $('#auth-switch-link').textContent=tab==='login'?'Нет аккаунта? Зарегистрируйтесь':'Уже есть аккаунт? Войдите';
+}
+$('#tab-login').onclick=()=>switchAuth('login');
+$('#tab-register').onclick=()=>switchAuth('register');
+$('#auth-switch-link').onclick=e=>{e.preventDefault();switchAuth($('#register-form').classList.contains('hidden')?'register':'login');};
+
+/* ---- Вход и регистрация ---- */
+$('#login-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  $('#log-error').textContent='';
+  try{
+    const d=await req('/api/login',{method:'POST',body:JSON.stringify({login:$('#log-login').value.trim(),pass:$('#log-pass').value})});
+    token=d.token;localStorage.setItem('ib_token',token);me=d.user;enterApp();
+  }catch(err){$('#log-error').textContent=err.message;}
+});
+$('#register-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  $('#reg-error').textContent='';
+  try{
+    const d=await req('/api/register',{method:'POST',body:JSON.stringify({name:$('#reg-name').value.trim(),login:$('#reg-login').value.trim(),pass:$('#reg-pass').value})});
+    token=d.token;localStorage.setItem('ib_token',token);me=d.user;enterApp();
+  }catch(err){$('#reg-error').textContent=err.message;}
+});
+
+/* ---- Приветствие ---- */
+function showWelcome(name){
+  const w=$('#welcome');$('#welcome-name').textContent=name;
+  w.classList.remove('hidden');
+  const f=$('#welcome-fill');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');
+  setTimeout(()=>{w.classList.add('hidden');f.classList.remove('go');},2100);
+}
+
+/* ---- Старт приложения ---- */
+function enterApp(){
+  $('#auth-screen').classList.add('hidden');
+  $('#app').classList.remove('hidden');
+  $('#top-name').textContent=me.name;
+  $('#top-avatar').outerHTML=avatarHtml(me).replace('<span','<span id="top-avatar"');
+  $('#nav-admin').classList.toggle('hidden',!me.admin);
+  $('#menu-admin').classList.toggle('hidden',!me.admin);
+  showWelcome(me.name);
+  renderMiniProfile();
+  showView('feed');
+  loadFeed();loadStories();
+}
+function doLogout(){
+  try{req('/api/logout',{method:'POST'})}catch(e){}
+  token='';me=null;localStorage.removeItem('ib_token');
+  if(chatTimer)clearInterval(chatTimer);
+  if(storyTimer)clearInterval(storyTimer);
+  $('#app').classList.add('hidden');
+  $('#auth-screen').classList.remove('hidden');
+  switchAuth('login');
+}
+$('#nav-logout').onclick=doLogout;
+
+function renderMiniProfile(){
+  $('#profile-mini').innerHTML=
+    '<div style="display:flex;gap:10px;align-items:center">'+avatarHtml(me)+
+    '<div><a href="#" data-nav="profile" style="font-weight:bold">'+h(me.name)+'</a>'+badgeHtml(me.verified)+
+    '<div style="color:#90949c;font-size:12px">@'+h(me.login)+'</div></div></div>';
+}
+
+/* ---- Навигация ---- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-nav]');
+  if(el){
+    e.preventDefault();
+    const nav=el.getAttribute('data-nav').replace(' hidden','');
+    if(nav)showView(nav);
+    return;
+  }
+  if(e.target.closest('#open-settings')){openSettings();return;}
+  const vb=e.target.closest('.vbadge');
+  if(vb){$('#verify-modal').classList.add('active');return;}
+  if(e.target.id==='verify-close'||e.target.id==='verify-modal'){$('#verify-modal').classList.remove('active');return;}
+  const mc=e.target.closest('[data-close]');
+  if(mc){$('#'+mc.getAttribute('data-close')).classList.remove('active');}
+});
+function showView(name){
+  ['feed','messages','profile','admin','search'].forEach(v=>{
+    const el=$('#view-'+v);if(el)el.classList.toggle('hidden',v!==name);
+  });
+  $$('.top-nav .navlink').forEach(n=>n.classList.toggle('active',n.getAttribute('data-nav')===name));
+  if(name!=='messages'&&chatTimer){clearInterval(chatTimer);chatTimer=null;chatWith=null;}
+  if(name==='feed'){loadFeed();loadStories();}
+  if(name==='messages')openMessages();
+  if(name==='profile')viewProfile(me.id);
+  if(name==='admin')loadAdmin();
+}
+
+/* ---- Лента ---- */
+const GRADS=[
+ 'linear-gradient(135deg,#667eea,#764ba2)',
+ 'linear-gradient(135deg,#f5576c,#f093fb)',
+ 'linear-gradient(135deg,#4facfe,#00f2fe)',
+ 'linear-gradient(135deg,#43e97b,#38f9d7)',
+ 'linear-gradient(135deg,#fa709a,#fee140)'
+];
+async function loadFeed(){
+  const posts=await req('/api/posts');
+  $('#view-feed').innerHTML=
+   '<div class="card composer"><h3>Что у вас нового?</h3>'+
+   '<textarea id="post-text" placeholder="Напишите что-нибудь..."></textarea>'+
+   '<div style="text-align:right;margin-top:8px"><button class="btn btn-primary" id="post-btn">Опубликовать</button></div></div>'+
+   '<div id="feed-list"></div>';
+  $('#post-btn').onclick=async()=>{
+    const t=$('#post-text').value.trim();
+    if(!t)return;
+    await req('/api/posts',{method:'POST',body:JSON.stringify({text:t})});
+    loadFeed();
+  };
+  renderPosts(posts,$('#feed-list'));
+}
+function postHtml(p){
+  const canDelete=(me.admin||p.userId===me.id);
+  return '<div class="post">'+
+   '<div class="post-head">'+avatarHtml(p.author)+
+   '<div><div class="post-author"><a href="#" data-user="'+p.userId+'">'+h(p.author.name)+'</a>'+badgeHtml(p.author.verified)+'</div>'+
+   '<div class="post-time">'+timeAgo(p.created)+'</div></div></div>'+
+   '<div class="post-text">'+h(p.text)+'</div>'+
+   (p.repost?'<div class="post-repost"><b>↻ Репост записи '+h(p.repost.authorName)+'</b><div style="margin-top:4px;white-space:pre-wrap">'+h(p.repost.text)+'</div></div>':'')+
+   '<div class="post-actions">'+
+   '<div class="act'+(p.likes.includes(me.id)?' liked':'')+'" data-act="like" data-id="'+p.id+'">👍 Нравится'+(p.likes.length?' ('+p.likes.length+')':'')+'</div>'+
+   '<div class="act" data-act="comments" data-id="'+p.id+'">💬 Комментарии'+(p.comments.length?' ('+p.comments.length+')':'')+'</div>'+
+   '<div class="act" data-act="repost" data-id="'+p.id+'">↻ Поделиться</div>'+
+   (canDelete?'<div class="act" data-act="del" data-id="'+p.id+'">🗑</div>':'')+
+   '</div>'+
+   '<div class="comments" id="com-'+p.id+'">'+
+   p.comments.map(c=>'<div class="comment">'+avatarHtml(c.user,'small')+'<div><div class="comment-body"><b>'+h(c.user.name)+'</b>'+badgeHtml(c.user.verified)+'<br>'+h(c.text)+'</div><div class="post-time">'+timeAgo(c.created)+'</div></div></div>').join('')+
+   '<div class="comment-form"><input placeholder="Написать комментарий..." data-com="'+p.id+'"><button class="btn btn-sm" data-act="sendcom" data-id="'+p.id+'">Отправить</button></div>'+
+   '</div></div>';
+}
+function renderPosts(posts,container){
+  container.innerHTML=posts.map(postHtml).join('')||'<div class="card empty">Пока пусто. Напишите первый пост!</div>';
+}
+document.addEventListener('click',async e=>{
+  const act=e.target.closest('[data-act]');
+  if(!act)return;
+  const id=act.getAttribute('data-id');
+  try{
+    if(act.getAttribute('data-act')==='like'){await req('/api/posts/'+id+'/like',{method:'POST'});loadFeed();}
+    if(act.getAttribute('data-act')==='comments'){const c=$('#com-'+id);c.classList.toggle('open');}
+    if(act.getAttribute('data-act')==='repost'){await req('/api/posts/'+id+'/repost',{method:'POST'});loadFeed();}
+    if(act.getAttribute('data-act')==='del'){await req('/api/posts/'+id,{method:'DELETE'});loadFeed();}
+    if(act.getAttribute('data-act')==='sendcom'){
+      const inp=document.querySelector('[data-com="'+id+'"]');
+      if(inp&&inp.value.trim()){await req('/api/posts/'+id+'/comments',{method:'POST',body:JSON.stringify({text:inp.value.trim()})});}
+    }
+  }catch(err){alert(err.message);}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&e.target.getAttribute&&e.target.getAttribute('data-com')){
+    const id=e.target.getAttribute('data-com');
+    if(e.target.value.trim())req('/api/posts/'+id+'/comments',{method:'POST',body:JSON.stringify({text:e.target.value.trim()})}).then(()=>{});
+  }
+});
+document.addEventListener('click',async e=>{
+  const u=e.target.closest('[data-user]');
+  if(u){e.preventDefault();viewProfile(+u.getAttribute('data-user'));}
+});
+
+/* ---- Истории ---- */
+async function loadStories(){
+  const stories=await req('/api/stories');
+  const bar='<div class="stories-bar">'+
+   '<div class="story story-add" id="story-add-btn">+<span>Добавить историю</span></div>'+
+   stories.map((s,i)=>'<div class="story" data-story="'+i+'" style="background:'+GRADS[s.gradient%GRADS.length]+'">'+h(s.user.name)+'</div>').join('')+
+   '</div>';
+  const feedView=$('#view-feed');
+  let oldBar=$('#stories-bar-wrap');
+  if(oldBar)oldBar.remove();
+  const wrap=document.createElement('div');wrap.id='stories-bar-wrap';wrap.innerHTML=bar;
+  feedView.insertBefore(wrap,feedView.firstChild);
+  $('#story-add-btn').onclick=showStoryForm;
+  let store=stories;
+  wrap.querySelectorAll('[data-story]').forEach(el=>{
+    el.onclick=()=>openStory(store[+el.getAttribute('data-story')]);
+  });
+}
+function showStoryForm(){
+  const wrap=$('#stories-bar-wrap');
+  if($('#story-form')){$('#story-form').remove();return;}
+  const f=document.createElement('div');f.className='card';f.id='story-form';
+  f.innerHTML='<h3>Новая история</h3><div class="story-form-row">'+
+   '<input id="story-text" placeholder="Текст истории...">'+
+   '<select id="story-grad">'+GRADS.map((g,i)=>'<option value="'+i+'">Фон '+(i+1)+'</option>').join('')+'</select>'+
+   '<button class="btn btn-primary" id="story-post">Выложить</button></div>';
+  wrap.after(f);
+  $('#story-post').onclick=async()=>{
+    const t=$('#story-text').value.trim();
+    if(!t)return;
+    await req('/api/stories',{method:'POST',body:JSON.stringify({text:t,gradient:+$('#story-grad').value})});
+    f.remove();loadStories();
+  };
+}
+function openStory(s){
+  const v=$('#story-viewer');
+  $('#story-full').style.background=GRADS[s.gradient%GRADS.length];
+  $('#story-full').innerHTML='<div>@'+h(s.user.name)+badgeHtml(s.user.verified)+'</div><div style="font-size:26px">'+h(s.text)+'</div>';
+  v.classList.remove('hidden');
+}
+$('#story-close').onclick=()=>$('#story-viewer').classList.add('hidden');
+
+/* ---- Сообщения ---- */
+async function openMessages(){
+  const users=await req('/api/users');
+  $('#view-messages').innerHTML='<div class="msg-layout"><div id="dialogs" style="border-right:1px solid #e9ebee"></div>'+
+   '<div id="chat-area" style="display:flex;align-items:center;justify-content:center;color:#90949c">Выберите диалог</div></div>';
+  $('#dialogs').innerHTML='<div style="padding:10px;font-weight:bold;border-bottom:1px solid #e9ebee">Диалоги</div>'+
+   users.filter(u=>u.id!==me.id).map(u=>'<div class="dialog" data-chat="'+h(u.login)+'">'+avatarHtml(u,'small')+'<div>'+h(u.name)+badgeHtml(u.verified)+'<div style="color:#90949c;font-size:11px">@'+h(u.login)+'</div></div></div>').join('');
+  $$('#dialogs .dialog').forEach(d=>{
+    d.onclick=()=>{openChat(d.getAttribute('data-chat'));$$('#dialogs .dialog').forEach(x=>x.classList.remove('active'));d.classList.add('active');};
+  });
+}
+function openChat(login){
+  chatWith=login;
+  if(chatTimer)clearInterval(chatTimer);
+  loadChat();
+  chatTimer=setInterval(loadChat,5000);
+}
+async function loadChat(){
+  if(!chatWith)return;
+  const msgs=await req('/api/messages/'+encodeURIComponent(chatWith));
+  const area=$('#chat-area');
+  if(!area)return;
+  area.innerHTML='<div class="chat"><div style="padding:10px;font-weight:bold;border-bottom:1px solid #e9ebee;background:#fff">Диалог с @'+h(chatWith)+'</div>'+
+   '<div class="chat-msgs" id="chat-msgs">'+msgs.map(m=>'<div class="msg-row'+(m.fromLogin===me.login?' mine':'')+'"><div class="bubble">'+h(m.text)+'<div style="font-size:10px;opacity:.7">'+timeAgo(m.created)+'</div></div></div>').join('')+'</div>'+
+   '<div class="chat-input"><input id="chat-text" placeholder="Написать сообщение..."><button class="btn btn-primary" id="chat-send">➤</button></div></div>';
+  const cm=$('#chat-msgs');cm.scrollTop=cm.scrollHeight;
+  $('#chat-send').onclick=sendMsg;
+  $('#chat-text').onkeydown=e=>{if(e.key==='Enter')sendMsg();};
+}
+async function sendMsg(){
+  const t=$('#chat-text').value.trim();
+  if(!t||!chatWith)return;
+  await req('/api/messages',{method:'POST',body:JSON.stringify({to:chatWith,text:t})});
+  loadChat();
+}
+
+/* ---- Профиль ---- */
+async function viewProfile(id){
+  const d=await req('/api/users/'+id);
+  const u=d.user;
+  showView('profile');
+  $('#view-profile').innerHTML=
+   '<div class="card profile-head">'+avatarHtml(u,'big')+
+   '<div><h1>'+h(u.name)+badgeHtml(u.verified)+'</h1>'+
+   '<div style="color:#90949c">@'+h(u.login)+(u.banned?' • <span style="color:#c0392b">ЗАБЛОКИРОВАН</span>':'')+'</div>'+
+   '<div style="margin-top:8px;color:#4b4f56">'+h(u.bio||'')+'</div>'+
+   (u.id!==me.id?'<div style="margin-top:10px"><button class="btn btn-primary" data-chatbtn="'+h(u.login)+'">Написать сообщение</button></div>':'')+
+   '</div></div>'+
+   '<h3 style="margin:4px 0 10px">Записи</h3><div id="profile-posts"></div>';
+  const btn=document.querySelector('[data-chatbtn]');
+  if(btn)btn.onclick=()=>{openMessages();setTimeout(()=>openChat(btn.getAttribute('data-chatbtn')),100);};
+  renderPosts(d.posts,$('#profile-posts'));
+}
+
+/* ---- Поиск ---- */
+$('#search-form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const q=$('#search-input').value.trim();
+  if(!q)return;
+  const users=await req('/api/search?q='+encodeURIComponent(q));
+  showView('search');
+  $('#view-search').innerHTML='<div class="card"><h3>Результаты поиска: «'+h(q)+'»</h3>'+
+   (users.length?users.map(u=>'<div class="search-item" data-user="'+u.id+'">'+avatarHtml(u,'small')+'<div><b>'+h(u.name)+'</b>'+badgeHtml(u.verified)+'<div style="color:#90949c;font-size:12px">@'+h(u.login)+'</div></div></div>').join(''):'<div class="empty">Никого не найдено</div>')+'</div>';
+});
+
+/* ---- Настройки ---- */
+function openSettings(){
+  $('#set-name').value=me.name;$('#set-bio').value=me.bio||'';
+  $('#set-ok').textContent='';$('#pass-ok').textContent='';$('#pass-error').textContent='';
+  $('#settings-modal').classList.add('active');
+}
+$('#save-profile').onclick=async()=>{
+  try{
+    const d=await req('/api/profile',{method:'PUT',body:JSON.stringify({name:$('#set-name').value.trim(),bio:$('#set-bio').value.trim()})});
+    me=d.user;$('#set-ok').textContent='Сохранено!';
+    $('#top-name').textContent=me.name;renderMiniProfile();
+  }catch(err){$('#set-ok').textContent='';alert(err.message);}
+};
+$('#save-pass').onclick=async()=>{
+  $('#pass-error').textContent='';$('#pass-ok').textContent='';
+  try{
+    await req('/api/password',{method:'PUT',body:JSON.stringify({oldPass:$('#set-old').value,newPass:$('#set-new').value})});
+    $('#pass-ok').textContent='Пароль изменён!';
+    $('#set-old').value='';$('#set-new').value='';
+  }catch(err){$('#pass-error').textContent=err.message;}
+};
+
+/* ---- Админка ---- */
+async function loadAdmin(){
+  const users=await req('/api/admin/users');
+  $('#view-admin').innerHTML='<div class="card"><h3>Админ-панель — управление пользователями</h3>'+
+   '<table class="adm"><tr><th>Пользователь</th><th>Логин</th><th>Статус</th><th>Действия</th></tr>'+
+   users.map(u=>'<tr class="'+(u.banned?'banned-row':'')+'">'+
+    '<td>'+avatarHtml(u,'small')+' <b>'+h(u.name)+'</b>'+badgeHtml(u.verified)+'</td>'+
+    '<td>@'+h(u.login)+'</td>'+
+    '<td>'+(u.banned?'<span style="color:#c0392b">Забанен</span>':'Активен')+(u.verified?' • ✔ верифицирован':'')+(u.admin?' • админ':'')+'</td>'+
+    '<td style="white-space:nowrap">'+
+    (u.id!==me.id?'<button class="btn btn-sm '+(u.banned?'':'btn-danger')+'" data-admin="ban" data-id="'+u.id+'">'+(u.banned?'Разбанить':'Забанить')+'</button> ':'')+
+    (u.id!==me.id?'<button class="btn btn-sm" data-admin="verify" data-id="'+u.id+'">'+(u.verified?'Снять галочку':'Дать галочку')+'</button> ':'')+
+    (u.id!==me.id?'<button class="btn btn-sm btn-danger" data-admin="del" data-id="'+u.id+'">Удалить</button>':'<span style="color:#90949c;font-size:11px">это вы</span>')+
+    '</td></tr>').join('')+
+   '</table></div>';
+  $$('[data-admin]').forEach(b=>{
+    b.onclick=async()=>{
+      const act=b.getAttribute('data-admin'),id=b.getAttribute('data-id');
+      try{
+        if(act==='ban'){const u=users.find(x=>x.id==id);await req('/api/admin/users/'+id+'/ban',{method:'POST',body:JSON.stringify({banned:!u.banned})});}
+        if(act==='verify'){const u=users.find(x=>x.id==id);await req('/api/admin/users/'+id+'/verify',{method:'POST',body:JSON.stringify({verified:!u.verified})});}
+        if(act==='del'){if(!confirm('Удалить пользователя из Интбука вместе со всеми записями?'))return;await req('/api/admin/users/'+id,{method:'DELETE'});}
+        loadAdmin();
+      }catch(err){alert(err.message);}
+    };
+  });
+}
+
+/* ---- Автовход ---- */
+(async function init(){
+  if(!token)return;
+  try{me=await req('/api/me');enterApp();}catch(e){token='';localStorage.removeItem('ib_token');}
+})();
+</script>
+</body>
+</html>
