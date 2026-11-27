@@ -1,12 +1,9 @@
 {
   "name": "intbook",
   "version": "1.0.0",
-  "description": "Соцсеть Интбук (набросок)",
+  "description": "Интбук — соцсеть",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
-  },
-  "dependencies": {
-    "express": "^4.19.2"
   }
 }
