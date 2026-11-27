@@ -5,7 +5,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
