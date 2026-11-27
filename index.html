@@ -52,7 +52,7 @@
   .composer-row select { padding: 8px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 13px; }
   .spacer { flex: 1; }
   .stories-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 14px; }
-  .story-item { width: 110px; height: 160px; border-radius: 8px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; text-shadow: 0 1px 2px rgba(0,0,0,.5); position: relative; }
+  .story-item { width: 110px; height: 160px; border-radius: 8px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
   .story-item .s-author { font-weight: bold; }
   .g1 { background: linear-gradient(135deg,#f7971e,#ffd200); }
   .g2 { background: linear-gradient(135deg,#56ab2f,#a8e063); }
@@ -297,11 +297,10 @@ function esc(s) {
 }
 
 async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    method: opts.method || 'GET',
-    headers: { 'Content-Type': 'application/json', 'x-token': TOKEN },
-    body: opts.body ? JSON.stringify(opts.body) : undefined
-  });
+  const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
+                 headers: { 'x-token': TOKEN } };
+  if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
+  const res = await fetch(path, init);
   let data = {};
   try { data = await res.json(); } catch (e) {}
   if (res.status === 401 && TOKEN) { showAuth(); throw new Error('Сессия истекла'); }
@@ -498,8 +497,7 @@ async function loadDialogs() {
         <div>${esc(d.partnerInfo.name)}${vBadge(d.partnerInfo)}</div>
         <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text)} · ${fmtTime(d.time)}</div>
       </div>`).join('')
-    : '<div class="muted">Диалогов пока нет. Найдите человека через поиск и напишите ему!</div>';
-  if (!data.dialogs.length) $('dialogs-list').style.minHeight = '200px';
+    : '<div class="muted" style="padding:20px">Диалогов пока нет. Найдите человека через поиск и напишите ему!</div>';
 }
 
 function openChat(login) {
