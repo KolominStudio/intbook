@@ -164,13 +164,13 @@
       <button id="tab-login" class="active" onclick="switchAuthTab('login')">Вход</button>
       <button id="tab-register" onclick="switchAuthTab('register')">Регистрация</button>
     </div>
-    <form id="form-login">
+    <form id="form-login" onsubmit="handleLogin(event)">
       <input id="li-login" placeholder="Логин" autocomplete="username" required>
       <input id="li-pass" type="password" placeholder="Пароль" autocomplete="current-password" required>
       <div class="form-error" id="li-error"></div>
       <button class="btn-blue" type="submit" style="width:100%">Войти</button>
     </form>
-    <form id="form-register" style="display:none">
+    <form id="form-register" style="display:none" onsubmit="handleRegister(event)">
       <input id="rg-name" placeholder="Имя" required>
       <input id="rg-login" placeholder="Логин" required>
       <input id="rg-pass" type="password" placeholder="Пароль" required>
@@ -223,787 +223,383 @@
         </div>
         <input type="file" id="post-photo-input" accept="image/*">
       </div>
-      <div class="stories-row" id="stories-row"></div>
-      <div id="feed-list"></div>
+      <div class="stories-row" id="stories-list"></div>
+      <div id="feed-posts"></div>
     </section>
 
-    <!-- ГРУППЫ И КАНАЛЫ -->
-    <section id="view-groups" class="view hidden">
+    <!-- ГРУППЫ -->
+    <section id="view-groups" class="view">
       <div class="card">
-        <h3 style="margin-bottom:10px">Создать</h3>
-        <select id="gr-type" class="settings-input">
-          <option value="group">Группа (пишут все участники)</option>
-          <option value="channel">Канал (пишет только владелец)</option>
-        </select>
-        <input id="gr-name" class="settings-input" placeholder="Название">
-        <input id="gr-desc" class="settings-input" placeholder="Описание (необязательно)">
-        <button class="btn-blue" onclick="createGroup()">Создать</button>
-        <div class="form-error" id="gr-error"></div>
+        <h3>Мои группы</h3>
+        <div id="my-groups"></div>
       </div>
       <div class="card">
-        <h3 style="margin-bottom:10px">Группы и каналы</h3>
-        <div id="groups-list"></div>
+        <h3>Рекомендации</h3>
+        <div id="rec-groups"></div>
       </div>
     </section>
-
-    <!-- СТРАНИЦА ГРУППЫ/КАНАЛА -->
-    <section id="view-group" class="view hidden"><div id="group-box"></div></section>
 
     <!-- СООБЩЕНИЯ -->
-    <section id="view-messages" class="view hidden">
+    <section id="view-messages" class="view">
       <div class="messages-wrap">
-        <div class="card" id="dialogs-list"></div>
-        <div class="card">
-          <div id="chat-partner" class="chat-header">Выберите диалог</div>
-          <div id="chat-list"></div>
-          <img id="msg-photo-preview" class="post-photo-preview hidden" alt="">
-          <div class="chat-input-row">
-            <button class="ico-btn" onclick="document.getElementById('msg-photo-input').click()" title="Прикрепить фото">🖼</button>
-            <button class="ico-btn" id="mic-btn" onclick="toggleRecording()" title="Голосовое сообщение">🎙</button>
-            <input id="chat-input" placeholder="Сообщение...">
-            <button class="btn-blue" onclick="sendMessage()">➤</button>
+        <div id="chat-list"></div>
+        <div id="chat-view" class="hidden">
+          <div class="chat-header">
+            <span id="chat-with-name"></span>
+            <button class="btn-light" onclick="showView('messages')">← Назад</button>
           </div>
-          <input type="file" id="msg-photo-input" accept="image/*">
+          <div id="chat-messages" style="flex:1; overflow-y:auto; padding:10px; border-top:1px solid #e5e6ea; border-bottom:1px solid #e5e6ea;"></div>
+          <div class="chat-input-row">
+            <button class="ico-btn">🎤</button>
+            <input id="chat-input" type="text" placeholder="Сообщение...">
+            <button class="btn-blue" onclick="sendChat()">Отправить</button>
+          </div>
         </div>
       </div>
     </section>
 
     <!-- ПРОФИЛЬ -->
-    <section id="view-profile" class="view hidden"><div id="profile-box"></div></section>
-
-    <!-- НАСТРОЙки -->
-    <section id="view-settings" class="view hidden">
+    <section id="view-profile" class="view">
+      <div class="avatar-center">
+        <div class="avatar av-70" id="profile-avatar" style="background:#4267b2">?</div>
+      </div>
       <div class="card">
-        <h3 style="margin-bottom:10px">Аватар</h3>
-        <div class="avatar-center"><span id="settings-avatar"></span></div>
-        <input type="file" id="avatar-input" accept="image/*">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn-blue" onclick="document.getElementById('avatar-input').click()">Загрузить фото</button>
-          <button class="btn-gray" onclick="removeAvatar()">Убрать аватар</button>
+        <div style="text-align:center; margin-bottom:10px;">
+          <span id="profile-name" style="font-size:18px; font-weight:bold;"></span>
+          <span id="profile-verified" class="vcheck" style="display:none;">✓</span>
+        </div>
+        <div style="text-align:center; color:#8a8d91; margin-bottom:16px;">
+          @<span id="profile-login"></span>
+        </div>
+        <div style="display:flex; justify-content:center; gap:16px;">
+          <button class="btn-blue">Подписаться</button>
+          <button class="btn-gray">Написать</button>
         </div>
       </div>
       <div class="card">
-        <h3 style="margin-bottom:10px">Профиль</h3>
-        <input id="set-name" class="settings-input" placeholder="Имя">
-        <input id="set-bio" class="settings-input" placeholder="О себе">
-        <button class="btn-blue" onclick="saveProfile()">Сохранить</button>
-        <div class="form-error" id="set-msg" style="color:#2e7d32"></div>
-      </div>
-      <div class="card">
-        <h3 style="margin-bottom:10px">Смена пароля</h3>
-        <input id="set-old" type="password" class="settings-input" placeholder="Старый пароль">
-        <input id="set-new" type="password" class="settings-input" placeholder="Новый пароль">
-        <button class="btn-blue" onclick="changePassword()">Сменить пароль</button>
-        <div class="form-error" id="pw-msg"></div>
+        <h3>О себе</h3>
+        <p id="profile-about" class="muted">Нет информации</p>
       </div>
     </section>
 
-    <!-- АДМИНКА -->
-    <section id="view-admin" class="view hidden">
+    <!-- НАСТРОЙКИ -->
+    <section id="view-settings" class="view">
       <div class="card">
-        <div class="admin-tabs">
-          <button id="atab-users" class="active" onclick="switchAdminTab('users')">Пользователи</button>
-          <button id="atab-groups" onclick="switchAdminTab('groups')">Группы</button>
-          <button id="atab-channels" onclick="switchAdminTab('channels')">Каналы</button>
+        <h3>Настройки профиля</h3>
+        <div style="margin-bottom:10px;">
+          <label class="muted" style="display:block; margin-bottom:4px;">Имя</label>
+          <input class="settings-input" id="set-name" placeholder="Имя">
         </div>
-        <div id="admin-users-list"></div>
-        <div id="admin-groups-list" style="display:none"></div>
-        <div id="admin-channels-list" style="display:none"></div>
+        <div style="margin-bottom:10px;">
+          <label class="muted" style="display:block; margin-bottom:4px;">О себе</label>
+          <textarea class="settings-input" id="set-about" rows="3" placeholder="О себе"></textarea>
+        </div>
+        <button class="btn-blue" onclick="saveSettings()">Сохранить</button>
+      </div>
+      <div class="card">
+        <h3>Безопасность</h3>
+        <div style="margin-bottom:10px;">
+          <label class="muted" style="display:block; margin-bottom:4px;">Пароль</label>
+          <input type="password" class="settings-input" id="set-pass" placeholder="Новый пароль">
+        </div>
+        <button class="btn-blue" onclick="savePass()">Сменить пароль</button>
       </div>
     </section>
 
-    <!-- ПОИСК -->
-    <section id="view-search" class="view hidden">
-      <div class="card">
-        <h3 style="margin-bottom:10px">Результаты поиска</h3>
-        <div id="search-list"></div>
+    <!-- АДМИН-ПАНЕЛЬ -->
+    <section id="view-admin" class="view">
+      <div class="admin-tabs">
+        <button class="active" onclick="showAdminTab('users')">Пользователи</button>
+        <button onclick="showAdminTab('groups')">Группы</button>
+        <button onclick="showAdminTab('channels')">Каналы</button>
       </div>
+      <div id="admin-content"></div>
     </section>
   </main>
 
   <footer>
-    <div>KolGram — мессенджер от Kolomin Studio</div>
-    <a class="kolgram-btn" href="https://kolgram1.relaxdev.ru" target="_blank" rel="noopener">Перейти</a>
-    <div style="margin-top:12px"><a class="link" href="https://kolgram1.relaxdev.ru" target="_blank" rel="noopener">Kolomin Studio</a></div>
+    <p>Интбук — социальная сеть для своих</p>
+    <a href="#" class="kolgram-btn">Скачать приложение</a>
   </footer>
 </div>
 
-<!-- ОКНО СОЗДАНИЯ ИСТОРИИ -->
-<div id="story-modal" class="modal-overlay hidden" onclick="if(event.target===this)cancelStory()">
+<!-- МОДАЛЬНЫЕ ОКНА -->
+<div id="modal-verify" class="modal-overlay hidden">
   <div class="modal-window">
-    <span class="close-modal" onclick="cancelStory()">&times;</span>
-    <h2 class="modal-title">Новая история</h2>
-    <img id="story-preview" class="story-preview" alt="">
-    <input id="story-caption" class="settings-input" placeholder="Название (можно оставить пустым)">
-    <button class="btn-blue" style="width:100%" onclick="publishStory()">Опубликовать историю</button>
-  </div>
-</div>
-
-<!-- ПРОСМОТР ИСТОРИИ -->
-<div id="story-viewer" class="hidden" onclick="closeStory()">
-  <button class="story-del hidden" id="story-del-btn" onclick="deleteCurrentStory(event)">Удалить историю</button>
-  <div id="story-content">
-    <img id="story-img" alt="">
-    <div id="story-caption-view"></div>
-  </div>
-</div>
-
-<!-- ОКНО ВЕРИФИКАЦИИ -->
-<div id="verify-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeVerifyModal()">
-  <div class="modal-window">
-    <span class="close-modal" onclick="closeVerifyModal()">&times;</span>
-    <div class="modal-check-icon" id="modal-check-icon"></div>
+    <div class="close-modal" onclick="closeModal('modal-verify')">&times;</div>
+    <div class="modal-check-icon">
+      <svg width="64" height="64" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="32" cy="32" r="30" stroke="#4267b2" stroke-width="4"/>
+        <path d="M20 32L28 40L44 24" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
     <h2 class="modal-title">Верифицированный профиль</h2>
-    <p class="modal-text">Профиль подтверждён Командой <strong>Kolomin Studio</strong>. Он действительно принадлежит известной личности, проекту или бренду.</p>
+    <p class="modal-text">Профиль подтверждён Командой ВКонтакте. Он действительно принадлежит известной личности, проекту или бренду.</p>
+  </div>
+</div>
+
+<div id="modal-story" class="modal-overlay hidden">
+  <div class="modal-window" style="max-width:500px; padding:16px;">
+    <div class="close-modal" onclick="closeModal('modal-story')">&times;</div>
+    <img id="story-img" class="story-preview" alt="">
+    <div id="story-caption-view" style="margin-top:10px;"></div>
+    <button class="btn-blue" style="width:100%; margin-top:12px;" onclick="closeModal('modal-story')">Закрыть</button>
   </div>
 </div>
 
 <script>
-const $ = id => document.getElementById(id);
-let TOKEN = localStorage.getItem('intbook_token') || '';
-let ME = null;
-let PROFILE_LOGIN = null;
-let CHAT_WITH = null;
-let LAST_FEED = [];
-let CURRENT_STORY = null;
-let PENDING_STORY = null;
-let CURRENT_GROUP = null;
-let ADMIN_TAB = 'users';
-let PENDING_POST_PHOTO = '';
-let PENDING_MSG_PHOTO = '';
-let GROUP_POST_PHOTO = '';
-let RECORDER = null;
-let REC_CHUNKS = [];
-let currentView = 'feed';
-let searchTimer = null;
+  // --- ДАННЫЕ И СОСТОЯНИЕ ---
+  const STORAGE_KEY = 'intbook_users';
+  const SESSION_KEY = 'intbook_session';
 
-function esc(s) {
-  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-}
+  let users = JSON.parse(localStorage.getItem(STORAGE_KEY)) || ;
+  let currentUser = JSON.parse(localStorage.getItem(SESSION_KEY)) || null;
 
-async function api(path, opts = {}) {
-  const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
-                 headers: { 'x-token': TOKEN } };
-  if (opts.body !== undefined) init.body = JSON.stringify(opts.body);
-  const res = await fetch(path, init);
-  let data = {};
-  try { data = await res.json(); } catch (e) {}
-  if (res.status === 401 && TOKEN) { showAuth(); throw new Error('Сессия истекла'); }
-  if (!res.ok) throw new Error(data.error || 'Ошибка');
-  return data;
-}
+  // --- ИНИЦИАЛИЗАЦИЯ ---
+  function init() {
+    const savedUsers = localStorage.getItem(STORAGE_KEY);
+    if (!savedUsers) {
+      // демо-пользователи
+      users = [
+        { id: 1, name: 'Тимофей', login: 'Tim', pass: '123', verified: true, admin: true },
+        { id: 2, name: 'Юлия', login: 'yulia', pass: '123', verified: false },
+        { id: 3, name: 'Антон', login: 'tosha', pass: '123', verified: false }
+      ];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+    } else {
+      users = JSON.parse(savedUsers);
+    }
 
-// ---------- ГАЛОЧКА: только у верифицированных ----------
-function checkSvg(size) {
-  return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
-         ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
-         '<circle cx="12" cy="12" r="11" fill="#1877f2"/>' +
-         '<path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" ' +
-         'stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
-function vBadge(u) {
-  return u && u.verified ? checkSvg(15) : '';
-}
+    const session = localStorage.getItem(SESSION_KEY);
+    if (session) {
+      currentUser = JSON.parse(session);
+      showApp();
+    } else {
+      showAuth();
+    }
+  }
 
-// ---------- изображения ----------
-function readImageFile(file, maxSide, quality) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        let w = img.width, h = img.height;
-        if (w > maxSide || h > maxSide) {
-          const k = maxSide / Math.max(w, h);
-          w = Math.round(w * k); h = Math.round(h * k);
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
+  // --- ЭКРАНЫ ---
+  function showAuth() {
+    document.getElementById('auth-screen').style.display = 'flex';
+    document.getElementById('app').classList.add('hidden');
+  }
 
-// ---------- аватары ----------
-function avatarHtml(user, size, clickable) {
-  const cls = 'avatar av-' + size;
-  const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
-  const bg = user.avatar ? '' : ' style="background:' + avColor(user.login) + '"';
-  const click = clickable ? ' avatar-clickable" onclick="pickAvatar()" title="Сменить аватар' : '';
-  return '<span class="' + cls + click + '"' + bg + '>' + inner + '</span>';
-}
-function avColor(login) {
-  let h = 0;
-  for (const ch of String(login)) h = (h * 31 + ch.charCodeAt(0)) % 360;
-  return 'hsl(' + h + ',45%,55%)';
-}
-function pickAvatar() { $('avatar-input').click(); }
+  function showApp() {
+    document.getElementById('auth-screen').style.display = 'none';
+    document.getElementById('app').classList.remove('hidden');
+    document.getElementById('header-name').textContent = currentUser.name;
+    if (currentUser.admin) {
+      document.getElementById('nav-admin').style.display = 'block';
+    }
+    showView('feed');
+  }
 
-async function uploadAvatar() {
-  const input = $('avatar-input');
-  if (!input.files || !input.files[0]) return;
-  try {
-    const dataUrl = await readImageFile(input.files[0], 256, 0.85);
-    const data = await api('/api/avatar', { body: { avatar: dataUrl } });
-    ME = data.user;
-    renderSettingsAvatar();
-    refreshHeader();
-    alert('Аватar обновлён!');
-  } catch (err) { alert(err.message); }
-  input.value = '';
-}
-async function removeAvatar() {
-  try {
-    const data = await api('/api/avatar', { body: { avatar: '' } });
-    ME = data.user;
-    renderSettingsAvatar();
-    refreshHeader();
-  } catch (err) { alert(err.message); }
-}
-function renderSettingsAvatar() {
-  $('settings-avatar').outerHTML = avatarHtml(ME, 70, true).replace('<span', '<span id="settings-avatar"');
-}
-function refreshHeader() { $('header-name').textContent = ME.name; }
-$('avatar-input').addEventListener('change', uploadAvatar);
+  function showView(view) {
+    document.querySelectorAll('.view').forEach(el => el.classList.add('hidden'));
+    document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+    const el = document.getElementById('view-' + view);
+    if (el) el.classList.remove('hidden');
+    const btn = Array.from(document.querySelectorAll('nav button')).find(b => b.dataset.view === view);
+    if (btn) btn.classList.add('active');
 
-// ---------- истории ----------
-function pickStory() { $('story-input').click(); }
-document.body.insertAdjacentHTML('beforeend', '<input type="file" id="story-input" accept="image/*">');
-document.getElementById('story-input')..addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  try {
-    PENDING_STORY = await readImageFile(f, 1080, 0.85);
-    $('story-preview').src = PENDING_STORY;
-    $('story-caption').value = '';
-    $('story-modal').classList.remove('hidden');
-  } catch (err) { alert('Не удалось прочитать фото'); }
-  e.target.value = '';
-});
-async function publishStory() {
-  if (!PENDING_STORY) return;
-  try {
-    await api('/api/stories', { body: { photo: PENDING_STORY, text: $('story-caption').value.trim() } });
-    PENDING_STORY = null;
-    $('story-modal').classList.add('hidden');
-    loadFeed();
-  } catch (err) { alert(err.message); }
-}
-function cancelStory() {
-  PENDING_STORY = null;
-  $('story-modal').classList.add('hidden');
-}
+    if (view === 'profile') loadProfileView();
+    if (view === 'settings') loadSettingsView();
+    if (view === 'admin') loadAdminView();
+  }
 
-// ---------- окно верификации ----------
-function openVerifyModal(e) {
-  if (e) e.stopPropagation();
-  $('verify-modal').classList.remove('hidden');
-}
-function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
+  // --- АВТОРИЗАЦИЯ И РЕГИСТРАЦИЯ ---
+  function switchAuthTab(tab) {
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+    document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('form-register').style.display = tab === 'register' ? 'block' : 'none';
+  }
 
-// ---------- авторизация ----------
-function switchAuthTab(tab) {
-  $('tab-login').classList.toggle('active', tab === 'login');
-  $('tab-register').classList.toggle('active', tab === 'register');
-  $('form-login').style.display = tab === 'login' ? '' : 'none';
-  $('form-register').style.display = tab === 'register' ? '' : 'none';
-  $('li-error').textContent = '';
-  $('rg-error').textContent = '';
-}
-$('form-login').addEventListener('submit', async e => {
-  e.preventDefault();
-  try {
-    const data = await api('/api/login', { body: { login: $('li-login').value, password: $('li-pass').value } });
-    finishAuth(data);
-  } catch (err) { $('li-error').textContent = err.message; }
-});
-$('form-register').addEventListener('submit', async e => {
-  e.preventDefault();
-  try {
-    const data = await api('/api/register', { body: { name: $('rg-name').value, login: $('rg-login').value, password: $('rg-pass').value } });
-    finishAuth(data);
-  } catch (err) { $('rg-error').textContent = err.message; }
-});
+  function handleLogin(e) {
+    e.preventDefault(); // <--- ГЛАВНОЕ ИСПРАВЛЕНИЕ: предотвращаем перезагрузку
+    const login = document.getElementById('li-login').value.trim();
+    const pass = document.getElementById('li-pass').value.trim();
+    const errorEl = document.getElementById('li-error');
 
-function finishAuth(data) {
-  TOKEN = data.token;
-  ME = data.user;
-  localStorage.setItem('intbook_token', TOKEN);
-  $('load-title').textContent = 'Добро пожаловать, ' + ME.name + '!';
-  $('auth-screen').classList.add('hidden');
-  $('app').classList.remove('hidden');
-  $('load-overlay').classList.remove('hidden');
-  requestAnimationFrame(() => { $('load-fill').style.width = '100%'; });
-  setTimeout(() => {
-    $('load-overlay').classList.add('hidden');
-    $('load-fill').style.width = '0';
+    const user = users.find(u => u.login.toLowerCase() === login.toLowerCase());
+    if (!user) {
+      errorEl.textContent = 'Пользователь не найден';
+      return;
+    }
+    if (user.pass !== pass) {
+      errorEl.textContent = 'Неверный пароль';
+      return;
+    }
+
+    currentUser = user;
+    localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
     showApp();
-  }, 2000);
-}
-
-function showAuth() {
-  TOKEN = '';
-  localStorage.removeItem('intbook_token');
-  $('app').classList.add('hidden');
-  $('auth-screen').classList.remove('hidden');
-}
-function logout() { showAuth(); }
-
-// ---------- приложение ----------
-function showApp() {
-  refreshHeader();
-  $('nav-admin').style.display = ME.admin ? '' : 'none';
-  showView('feed');
-}
-
-function showView(name) {
-  currentView = name;
-  document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
-  $('view-' + name).classList.remove('hidden');
-  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
-  if (name === 'feed') loadFeed();
-  if (name === 'groups') loadGroups();
-  if (name === 'group') loadGroup();
-  if (name === 'messages') { loadDialogs(); if (CHAT_WITH) loadChat(); }
-  if (name === 'profile') loadProfile(PROFILE_LOGIN || ME.login);
-  if (name === 'admin') switchAdminTab(ADMIN_TAB);
-  if (name === 'settings') { fillSettings(); renderSettingsAvatar(); }
-  window.scrollTo(0, 0);
-}
-
-// ---------- лента ----------
-async function loadFeed() {
-  const data = await api('/api/feed');
-  LAST_FEED = data.stories;
-  renderStories(data.stories);
-  $('feed-list').innerHTML = data.posts.map(renderPost).join('') || '<div class="card muted">Постов пока нет</div>';
-}
-
-function renderStories(stories) {
-  $('stories-row').innerHTML = stories.map(s => {
-    const cls = 'story-item' + (s.photo ? '' : ' g' + s.gradient);
-    const bg = s.photo ? ' style="background-image:url(' + s.photo + ')"' : '';
-    return `
-    <div class="${cls}"${bg} onclick="openStory('${s.id}')">
-      <div class="s-shade"></div>
-      <div class="s-body">
-        <div class="s-author">${esc(s.author.name)}</div>
-        <div>${esc(s.text)}</div>
-      </div>
-    </div>`;
-  }).join('');
-}
-
-function openStory(id) {
-  const s = LAST_FEED.find(x => x.id === id);
-  if (!s) return;
-  CURRENT_STORY = s;
-  if (s.photo) {
-    $('story-img').src = s.photo;
-    $('story-img').style.display = '';
-    $('story-caption-view').textContent = s.text || '';
-  } else {
-    $('story-img').style.display = 'none';
-    $('story-caption-view').textContent = s.text;
   }
-  $('story-del-btn').classList.toggle('hidden', !s.canDelete);
-  $('story-viewer').classList.remove('hidden');
-}
-function closeStory() {
-  $('story-viewer').classList.add('hidden');
-  $('story-del-btn').classList.add('hidden');
-  CURRENT_STORY = null;
-}
-async function deleteCurrentStory(e) {
-  e.stopPropagation();
-  if (!CURRENT_STORY || !confirm('Удалить эту историю?')) return;
-  await api('/api/stories/' + CURRENT_STORY.id, { method: 'DELETE' });
-  closeStory();
-  loadFeed();
-}
 
-function renderPost(p) {
-  return `
-  <div class="card post">
-    <div class="post-head">
-      ${avatarHtml(p.author, 40)}
-      <div>
-        <div><span class="link" onclick="openProfile('${esc(p.author.login)}')">${esc(p.author.name)}</span>${vBadge(p.author)}</div>
-        <div class="post-time">${fmtTime(p.time)}</div>
-      </div>
-      ${p.canDelete ? `<span class="post-del" onclick="deletePost('${p.id}')" title="Удалить пост">&times;</span>` : ''}
-    </div>
-    ${p.photo ? `<img class="post-photo" src="${p.photo}" alt="">` : ''}
-    <div class="post-text">${esc(p.text)}</div>
-    <div class="post-actions">
-      <button class="act ${p.likedByMe ? 'liked' : ''}" onclick="likePost('${p.id}')">👍 Нравится <span>${p.likes}</span></button>
-      <button class="act" onclick="toggleComments('${p.id}')">💬 Комментарии <span>${p.comments.length}</span></button>
-    </div>
-    <div class="comments" id="c-${p.id}" style="display:none">
-      ${p.comments.map(c => `
-        <div class="comment">
-          ${avatarHtml(c.author, 24)}
-          <div class="c-body">
-            <span class="link" onclick="openProfile('${esc(c.author.login)}')">${esc(c.author.name)}</span>${vBadge(c.author)}:
-            ${esc(c.text)}
-            <span class="muted" style="font-size:11px"> · ${fmtTime(c.time)}</span>
-          </div>
-          ${c.canDelete ? `<span class="c-del" onclick="deleteComment('${p.id}','${c.id}')" title="Удалить комментарий">&times;</span>` : ''}
-        </div>`).join('')}
-      <div class="comment-input-row">
-        <input id="ci-${p.id}" placeholder="Написать комментарий..." onkeydown="if(event.key==='Enter')commentPost('${p.id}')">
-        <button class="btn-gray" onclick="commentPost('${p.id}')">OK</button>
-      </div>
-    </div>
-  </div>`;
-}
+  function handleRegister(e) {
+    e.preventDefault(); // <--- ГЛАВНОЕ ИСПРАВЛЕНИЕ: предотвращаем перезагрузку
+    const name = document.getElementById('rg-name').value.trim();
+    const login = document.getElementById('rg-login').value.trim();
+    const pass = document.getElementById('rg-pass').value.trim();
+    const errorEl = document.getElementById('rg-error');
 
-async function addPost() {
-  const text = $('post-text').value.trim();
-  if (!text && !PENDING_POST_PHOTO) return;
-  try {
-    await api('/api/posts', { body: { text, photo: PENDING_POST_PHOTO || undefined } });
-    $('post-text').value = '';
-    clearPostPhoto();
-    loadFeed();
-  } catch (err) { alert(err.message); }
-}
+    if (!name || !login || !pass) {
+      errorEl.textContent = 'Заполните все поля';
+      return;
+    }
+    if (users.find(u => u.login.toLowerCase() === login.toLowerCase())) {
+      errorEl.textContent = 'Такой логин уже занят';
+      return;
+    }
 
-$('post-photo-input').addEventListener('change', async e => {
-  const f = e.feed?.files?.[0] || e.target.files[0];
-  if (!f) return;
-  try {
-    PENDING_POST_PHOTO = await readImageFile(f, 1080, 0.85);
-    $('post-photo-preview').src = PENDING_POST_PHOTO;
-    $('post-photo-preview').classList.remove('hidden');
-  } catch (err) { alert('Не удалось прочитать фото'); }
-  e.target.value = '';
-});
-function clearPostPhoto() {
-  PENDING_POST_PHOTO = '';
-  $('post-photo-preview').classList.add('hidden');
-}
-
-async function likePost(id) {
-  const data = await api('/api/posts/' + id + '/like', { method: 'POST' });
-  const btn = document.querySelector(`[onclick="likePost('${id}')"]`);
-  if (btn) {
-    btn.classList.toggle('liked', data.likedByMe);
-    btn.querySelector('span').textContent = data.likes;
+    const newUser = {
+      id: Date.now(),
+      name,
+      login,
+      pass,
+      verified: false,
+      admin: false
+    };
+    users.push(newUser);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+    errorEl.textContent = 'Регистрация успешна! Теперь войдите.';
+    switchAuthTab('login');
   }
-}
 
-async function commentPost(id) {
-  const input = $('ci-' + id);
-  const text = input.value.trim();
-  if (!text) return;
-  await api('/api/posts/' + id + '/comment', { body: { text } });
-  input.value = '';
-  await reloadCurrentPosts();
-}
+  function logout() {
+    localStorage.removeItem(SESSION_KEY);
+    currentUser = null;
+    showAuth();
+  }
 
-async function deletePost(id) {
-  if (!confirm('Удалить этот пост?')) return;
-  await api('/api/posts/' + id, { method: 'DELETE' });
-  await reloadCurrentPosts();
-}
+  // --- ПРОФИЛЬ И НАСТРОЙКИ ---
+  function loadProfileView() {
+    const u = currentUser;
+    document.getElementById('profile-name').textContent = u.name;
+    document.getElementById('profile-login').textContent = u.login;
+    document.getElementById('profile-about').textContent = u.about || 'Нет информации';
+    document.getElementById('profile-verified').style.display = u.verified ? 'inline' : 'none';
+    const avatarEl = document.getElementById('profile-avatar');
+    avatarEl.textContent = u.name.charAt(0).toUpperCase();
+    avatarEl.style.background = getColorForName(u.name);
+  }
 
-async function deleteComment(postId, commentId) {
-  if (!confirm('Удалить этот комментарий?')) return;
-  await api('/api/posts/' + postId + '/comment/' + commentId, { method: 'DELETE' });
-  await reloadCurrentPosts();
-}
+  function loadSettingsView() {
+    const u = currentUser;
+    document.getElementById('set-name').value = u.name;
+    document.getElementById('set-about').value = u.about || '';
+    document.getElementById('set-pass').value = '';
+  }
 
-async function reloadCurrentPosts() {
-  if (currentView === 'group' && CURRENT_GROUP) await loadGroup();
-  else if (currentView === 'profile' PROFILE_LOGIN) await loadProfile(PROFILE_LOGIN);
-  else await loadFeed();
-}
+  function saveSettings() {
+    const name = document.getElementById('set-name').value.trim();
+    const about = document.getElementById('set-about').value.trim();
+    if (!name) return alert('Имя обязательно');
 
-function toggleComments(id) {
-  const box = $('c-' + id);
-  box.style.display = box.style.display === 'none' ? '' : 'none';
-}
+    const idx = users.findIndex(u => u.id === currentUser.id);
+    if (idx >= 0) {
+      users[idx].name = name;
+      users[idx].about = about;
+      currentUser.name = name;
+      currentUser.about = about;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      loadProfileView();
+      alert('Сохранено');
+    }
+  }
 
-// ---------- группы и каналы ----------
-async function loadGroups() {
-  const data = await api('/api/groups');
-  $('groups-list').innerHTML = data.groups.length
-    ? data.groups.map(g => `
-      <div class="group-row">
-        ${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40)}
-        <div class="group-info">
-          <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge(g)}
-          <span class="tag-type">${g.type === 'channel' ? 'Канал' : 'Группа'}</span>
-          <div class="group-desc">${esc(g.description)}</div>
-          <div class="group-desc">${g.type === 'channel' ? 'Подписчиков' : 'Участников'}: ${g.members}</div>
-        </div>
-      </div>`).join('')
-    : '<div class="muted">Групп и каналов пока нет. Создайте первый!</div>';
-}
+  function savePass() {
+    const pass = document.getElementById('set-pass').value.trim();
+    if (!pass) return alert('Введите новый пароль');
 
-async function createGroup() {
-  $('gr-error').textContent = '';
-  try {
-    await api('/api/groups', { body: { name: $('gr-name').value, description: $('gr-desc').value, type: $('gr-type').value } });
-    $('gr-name').value = '';
-    $('gr-desc').value = '';
-    loadGroups();
-  } catch (err) { $('gr-error').textContent = err.message; }
-}
+    const idx = users.findIndex(u => u.id === currentUser.id);
+    if (idx >= 0) {
+      users[idx].pass = pass;
+      currentUser.pass = pass;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      localStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      alert('Пароль изменён');
+    }
+  }
 
-async function openGroup(id) {
-  CURRENT_GROUP = id;
-  showView('group');
-}
+  // --- АДМИН-ПАНЕЛЬ ---
+  function loadAdminView() {
+    if (!currentUser.admin) return showView('feed');
+    showAdminTab('users');
+  }
 
-document.body.insertAdjacentHTML('beforeend', '<input type="file" id="group-avatar-input" accept="image/*">');
-document.getElementById('group-avatar-input').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f || !CURRENT_GROUP) return;
-  try {
-    const dataUrl = await readImageFile(f, 256, 0.85);
-    await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
-    loadGroup();
-  } catch (err) { alert(err.message); }
-  e.target.value = '';
-});
+  function showAdminTab(tab) {
+    document.querySelectorAll('.admin-tabs button').forEach(b => b.classList.remove('active'));
+    const btn = Array.from(document.querySelectorAll('.admin-tabs button')).find(b => b.innerText.toLowerCase().includes(tab));
+    if (btn) btn.classList.add('active');
 
-async function loadGroup() {
-  if (!CURRENT_GROUP) return;
-  const data = await api('/api/group/' + CURRENT_GROUP);
-  const g = data.group;
-  const isChannel = g.type === 'channel';
-  $('group-box').innerHTML = `
-    <div class="card group-head">
-      <span id="group-avatar">${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, g.canManage && !g.blocked)}</span>
-      <div>
-        <h2>${esc(g.name)}${vBadge(g)}${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}</h2>
-        <div class="member-count">${isChannel ? 'Подписчиков' : 'Участников'}: ${g.members} · Владелец: <span class="link" onclick="openProfile('${esc(data.ownerInfo.login)}')">${esc(data.ownerInfo.name)}</span>${vBadge(data.ownerInfo)}</div>
-        <div class="profile-bio">${esc(g.description) || '<i>Без описания</i>'}</div>
-        ${!g.blocked ? `<div style="margin-top:10px"><button class="btn-blue" onclick="toggleJoin('${g.id}')">${g.joined ? (isChannel ? 'Отписаться' : 'Выйти из группы') : (isChannel ? 'Подписаться' : 'Вступить в группу')}</button></div>` : ''}
-      </div>
-    </div>
-    ${g.blocked
-      ? `<div class="card muted">${isChannel ? 'Канал' : 'Группа'} заблокирован(а) администратором.</div>`
-      : (g.canManage
-        ? `<div class="card">
-            <img id="gpost-photo-preview" class="post-photo-preview hidden" alt="">
-            <textarea id="gpost-text" placeholder="${isChannel ? 'Новая публикация в канале...' : 'Написать в группу...'}"></textarea>
-            <div class="composer-row">
-              <button class="btn-gray" onclick="document.getElementById('gpost-photo-input').click()">🖼 Фото</button>
-              <span class="spacer"></span>
-              <button class="btn-blue" onclick="addGroupPost('${g.id}')">Опубликовать</button>
+    const container = document.getElementById('admin-content');
+    if (tab === 'users') {
+      container.innerHTML = users.map(u => `
+        <div class="admin-row">
+          <div style="display:flex; align-items:center; gap:8px;">
+            <div class="avatar av-24" style="background:${getColorForName(u.name)}">${u.name.charAt(0).toUpperCase()}</div>
+            <div>
+              <div><strong>${u.name}</strong> @${u.login}</div>
+              \${u.admin ? '<span class="tag-admin">админ</span>' : ''}
+              \${u.verified ? '<span class="tag-admin">✓ верифицирован</span>' : ''}
             </div>
-            <input type="file" id="gpost-photo-input" accept="image/*">
-           </div>`
-        : (g.joined
-          ? (isChannel ? '<div class="card muted">Вы подписаны на канал. Публикуют только владелец и админ.</div>' : '<div class="card muted">Вы участник группы.</div>')
-          : `<div class="card muted">${isChannel ? 'Подпишитесь, чтобы видеть новые публикации.' : 'Вступите в группу, чтобы писать постs.</div>`}
-    </div>`)}
-    <div id="group-posts">
-      ${g.blocked ? '' : (data.posts.map(renderPost).join('') || `<div class="div">Публикаций пока нет</div>`)}
-    </div>`;
-  const gp = $('gpost-photo-input');
-  if (gp) gp.addEventListener('change', async e => {
-    const f = e.target.files && e.target.files[0];
-    if (!f) return;
-    try {
-      GROUP_POST_PHOTO = await readImageFile(f, 1080, 0.91);
-      $('gpost-photo-preview').src = GROUP_POST_PHOTO;
-      $('gpost-preview').classList.remove('hidden');
-    } catch (err) { alert('Не удалось прочитать фото'); }
-    e.target.value = '';
-  });
-}
-
-async function toggleJoin(id) {
-  await api('/api/group/' + id + '/join', { method: 'POST' });
-  loadGroup();
-}
-
-async function addGroupPost(id) {
-  const input = $('gpost-text');
-  const text = input.value.trim();
-  const photo = GROUP_POST_PHOTO || '';
-  if (!text && !photo) return;
-  try {
-    await api('/card', { body: { text, photo: photo || undefined, groupId: id } });
-    input.value = '';
-    GROUP_POST_POST_PHOTO = '';
-    loadGroup();
-  } catch (err) { alert(err.message); }
-}
-
-// ---------- сообщения ----------
-async function loadDialogs() {
-  const data = await api('/api/messages');
-  $('dialogs-list').innerHTML = data.dialogs.length
-    ? data.dialogs.map(d => `
-      <div class="dialog-row ${d.partner === CHAT_WITH ? 'active' : ''}" onclick="openChat('${esc(d.partner)}')">
-        ${avatarHtml(d.partnerInfo, 24)}
-        <div style="flex:1;min-width:0">
-          <div>${esc(d.partnerInfo.name)}${vBadge(d.partnerInfo)}</div>
-          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || '📷 Фото')} · ${fmtTime(d.time)}</div>
+          </div>
+          <div class="admin-actions">
+            <button class="btn-gray" onclick="toggleBan(${u.id})">${u.banned ? 'Разбанить' : 'Забанить'}</button>
+            <button class="btn-gray" onclick="toggleVerify(${u.id})">${u.verified ? 'Снять галочку' : 'Выдать галочку'}</button>
+            <button class="btn-del" onclick="deleteUser(\${u.id})">Удалить</button>
+          </div>
         </div>
-        ${d.unread ? `<span class="unread-badge">${d.unread}</span>` : ''}
-      </div>`).join('')
-    : '<div class="muted" style="padding:20px">Диалогов пока нет. НFindite человека через поиск и напишите ему!</div>';
-}
-
-function openChat(login) {
-  CHAT_WITH = login;
-  loadDialogs();
-  loadChat();
-}
-function openChatWith(login) {
-  showView('messages');
-  openChat(login);
-}
-
-async function loadChat() {
-  if (!CHAT_WITH) return;
-  const data = await api('/api/messages/' + encodeURIComponent(CHAT_WITH));
-  const info = await api('/api/profile/' + encodeURIComponent(CHAT_WITH));
-  $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge(info.user) + '</span>';
-  $('chat-list').innerHTML = data.messages.map(msg => `
-    <div class="msg ${msg.fromMe ? 'msg-me' : 'msg-them'}">
-      ${msg.photo ? `<img class="msg-photo" src="${msg.photo}" alt="">` : ''}
-      ${msg.audio ? `<audio class="msg-audio" controls src="${msg.audio}"></audio>` : ''}
-      ${esc(msg.text || '')}
-      <div class="msg-time">${fmtTime(msg.time)}${msg.fromMe ? readTicks(msg.read) : ''}</div>
-    </div>`).join('') || '<div class="muted" style="text-align:center;padding:20px">Начните переписку</div>';
-  $('chat-list').scrollTop = $('chat-list').scrollHeight;
-  if (data.messages.length) loadDialogs();
-}
-
-function readTicks(read) {
-  const blue = 'fill="#1877f2" stroke="#1877f2"';
-  if (read) {
-    return '<svg width="16" height="10" viewBox="0 0 22 14"><path d="M1 8l4 4 8-9" fill="none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/><path d="M9 8l4 4 8-9" fill=" none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      `).join('');
+    } else {
+      container.innerHTML = '<div class="card"><p>Вкладка в разработке</p></div>';
+    }
   }
-  return '<svg width="11" height="10" viewBox="0 0 12 14"><path d="M1 8l4 4 8-9" fill="none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
-}
 
-async function sendMessage() {
-  const input = $('chat-input');
-  const text = input.value.trim();
-  if ((!text && !PENDING_MSG_PHOTO) || !CHAT_WITH) return;
-  try {
-    await api('/api/messages', { body: { to: CHAT_WITH, text, photo: PENDING_MSG_PHOTO || undefined } });
-    input.value = '';
-    PENDING_MSG_PHOTO = '';
-    $('msg-photo-preview').classList.add('hidden');
-    loadChat();
-    loadDialogs();
-  } catch (err) { alert(err.message); }
-}
+  function toggleBan(id) {
+    const u = users.find(x => x.id === id);
+    if (u) {
+      u.banned = !u.banned;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      loadAdminView();
+    }
+  }
 
-$('msg-photo-input').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  try {
-    PENDING_MSG_PHOTO = await readImageFile(f, 1080, 0.85);
-    $('msg-photo-preview').src = PENDING_MSG_PHOTO;
-    $('msg-photo-preview').classList.remove('hidden');
-  } (err) { alert('Не catch Не удалось прочитать фото'); }
-  e.target.value = '';
-});
+  function toggleVerify(id) {
+    const u = users.find(x => x.id === id);
+    if (u) {
+      u.verified = !u.verified;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+      loadAdminView();
+    }
+  }
 
-// ---------- голосовые ----------
-async function toggleRecording() {
-  if (RECORDER) { RECORDER.stop(); return; }
-  if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
-  if (!navigator.mediaDevices || !window.MediaRecorder) { alert('Запись звука не поддерживается этим браузером'); return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    REC_CHUNKS = [];
-    RECORDER = new MediaRecorder(stream);
-    RECORDER.ondataavailable = ev => { if (ev.data.size) REC_CHUNKS.push(ev.data); };
-    RECORDER.onstop = () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(REC_CHUNKS, { type: RECORDER.mimeType || 'audio/webm' });
-      $('mic-btn').classList.remove('recording');
-      $('mic-btn').textContent = '🎙';
-      RECORDER = null;
-      if (blob.size > 1900000) { alert('Голосовое слишком длинное (до ~1 минуты)'); return; }
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          await api('/api/messages', { body: { to: CHIVE_WITH, audio: reader.result } });
-          loadChat();
-          loadDialogs();
-        } catch (err) { alert(err.message); }
-      };
-      reader.readAsDataURL(blob);
-    };
-    RECORDER.start();
-    $('mic-btn').classList.add('recording');
-    $('mic-btn').textContent = '●';
-  } catch (err) { alert('Нет доступа к микрофону: ' + err.message); }
-}
+  function deleteUser(id) {
+    if (!confirm('Удалить пользователя?')) return;
+    users = users.filter(u => u.id !== id);
+    if (currentUser.id === id) {
+      logout();
+      return;
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(users));
+    loadAdminView();
+  }
 
-$('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
-setInterval(() => { if (currentView === 'messages' entire && CHAT_WITH) loadChat(); }, 5000);
+  // --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ---
+  function getColorForName(name) {
+    const colors = ['#3b5998', '#d33f49', '#2baee3', '#5977b3', '#ff9900'];
+    return colors[name.charCodeAt(0) % colors.length];
+  }
 
-// ---------- профиль ----------
-async function openProfile(login) {
-  PROFILE_LOGIN = login;
-  showView('profile');
-}
+  function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
+  }
 
-async function loadProfile(login) {
-  const data = await api('/api/profile/' + encodeURIComponent(login));
-  const u = data.user;
-  $('profile-box').innerHTML = `
-    <div class="card profile-head">
-      ${avatarHtml(u, 70, u.login === ME.login)}
-      <div>
-        <h2>${esc(u.name)}${vBadge(u)}</h2>
-        <div class="muted">@${esc(u.login)}</div>
-        <div class="profile-bio">${esc(u.bio) || '<i>Био пока пусто</i>'}</div>
-        ${data.banned ? '<div class="tag-banned" style="margin-top:6px;display:inline-block">Аккаунт заблокирован</div>' : ''}
-      </div>
-    </div>
-    ${u.login === ME.login
-      ? '<div class="card"><button class="btn-blue" onclick="showView(\'settings\')">Редактировать профиль</button></div>'
-      : `<div class="card"><button class="btn-blue" onclick="openChatWith('${esc(u.login)}')">Написать сообщение</button></div>`}
-    ${data.posts.map(renderPost).join('') || '<div class="card muted">Постов пока нет</div>'}`;
-}
-
-// ---------- настройки ----------
-function fillSettings() {
-  $('set-name').value = ME.name || '';
-  $('set-bio').value = ME.bio || '';
-  $('set-msg').textContent = '';
-  $('pw-msg').textContent = '';
-}
-
-async function saveProfile() {
-  const data = await api('/api/profile', { body: { name: $('set-name').value, bio: $('set-bio').value } });
-  ME = data.user;
-  refreshHeader();
-  $('set-msg').textContent = 'Сохранено!';
-  setTimeout(() => { $('set-msg').textContent = ''; }, 2500);
-}
-
-async function changePassword() {
-  try {
-    await api('/api/password', { body: { oldPassword: $('set-old').value, newPassword: $('set-new').value } });
-    $('pw-msg').style.color = '#2e7d32';
-    $('auth-screen').classList.add('hidden');
-    $('app').classList.remove('hidden');
-    showApp();
-  } catch (e) { showAuth(); }
-  setTimeout(() => { $('pw-msg').textContent = ''; }, 3000);
-}
+  // --- ЗАГРУЗКА ---
+  init();
 </script>
 </body>
 </html> 
