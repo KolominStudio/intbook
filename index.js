@@ -68,6 +68,9 @@ function findUser(login) {
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
 function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
+function isSuperAdmin(user) {
+  return user && user.login === 'Tim';
+}
 
 function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
@@ -441,8 +444,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (changed) saveDb();
       return send(res, 200, { messages: msgs.map(x => ({
+        id: x.id,
         from: x.from, text: x.text || '', photo: x.photo || '', audio: x.audio || '',
-        time: x.time, fromMe: x.from === me.login, read: !!x.read
+        time: x.time, fromMe: x.from === me.login, read: !!x.read,
+        canDelete: x.from === me.login || isSuperAdmin(me)
       })) });
     }
 
@@ -459,6 +464,19 @@ const server = http.createServer(async (req, res) => {
       if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
         return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
       db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, audio, read: false, time: Date.now() });
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // ---- удаление личного сообщения ----
+    // Свой может удалить только автор сообщения, Тимофей (Tim) — любое у всех.
+    if (req.method === 'DELETE' && (m = p.match(/^\/api\/messages\/([a-z0-9]+)$/))) {
+      const msgId = m[1];
+      const msg = db.messages.find(x => x.id === msgId);
+      if (!msg) return send(res, 404, { error: 'Сообщение не найдено' });
+      if (msg.from !== me.login && !isSuperAdmin(me))
+        return send(res, 403, { error: 'Можно удалять только свои сообщения' });
+      db.messages = db.messages.filter(x => x.id !== msgId);
       saveDb();
       return send(res, 200, { ok: true });
     }
