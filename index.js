@@ -88,8 +88,8 @@ function postView(post, me) {
 function storiesView(me) {
   return activeStories().map(s => {
     const author = findUser(s.author) || { name: s.author, login: s.author, verified: false, avatar: '' };
-    return { id: s.id, text: s.text, gradient: s.gradient, time: s.time,
-             canDelete: s.author === me.login || me.admin, author: pub(author) };
+    return { id: s.id, photo: s.photo || '', text: s.text || '', gradient: s.gradient || '1',
+             time: s.time, canDelete: s.author === me.login || me.admin, author: pub(author) };
   });
 }
 
@@ -101,7 +101,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > 2e6) req.destroy(); });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -249,15 +249,18 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- истории ----
+    // ---- истории (как во ВКонтакте: фото + название снизу) ----
     if (req.method === 'GET' && p === '/api/stories') return send(res, 200, { stories: storiesView(me) });
 
     if (req.method === 'POST' && p === '/api/stories') {
-      const text = String(body.text || '').trim().slice(0, 200);
-      const gradient = ['1','2','3','4','5'].includes(String(body.gradient)) ? String(body.gradient) : '1';
-      if (!text) return send(res, 400, { error: 'История не может быть пустой' });
+      const photo = String(body.photo || '');
+      const text = String(body.text || '').trim().slice(0, 100);
+      if (!photo || !photo.startsWith('data:image/'))
+        return send(res, 400, { error: 'Прикрепите фото для истории' });
+      if (photo.length > 700000)
+        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
       db.stories = activeStories(); // выкинуть протухшие
-      db.stories.push({ id: uid(), author: me.login, text, gradient, time: Date.now() });
+      db.stories.push({ id: uid(), author: me.login, photo, text, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
     }
