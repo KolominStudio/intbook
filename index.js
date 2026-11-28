@@ -20,13 +20,13 @@ const START_USERS = [
   { name: 'Антон',   login: 'tosha', password: 'Kilka',      admin: false, verified: false },
 ];
 
-let db = { users: [], posts: [], stories: [], messages: [], tokens: {} };
+let db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {} };
 
 // ---------- база данных ----------
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    db = { users: [], posts: [], stories: [], messages: [], tokens: {}, ...data };
+    db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {}, ...data };
   } catch (e) { /* файла нет — создадим при первом сохранении */ }
 }
 
@@ -35,7 +35,6 @@ function saveDb() {
   catch (e) { console.error('Не удалось сохранить базу:', e.message); }
 }
 
-// Самолечение: три стартовых аккаунта всегда входят
 function ensureStartUsers(fresh) {
   for (const s of START_USERS) {
     let u = db.users.find(x => x.login.toLowerCase() === s.login.toLowerCase());
@@ -44,19 +43,19 @@ function ensureStartUsers(fresh) {
             admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
-      u.passHash = sha(s.password);      // пароль всегда восстановим
-      delete u.pass;                     // убираем открытый текст из старых версий
+      u.passHash = sha(s.password);
+      delete u.pass;
       if (s.admin) u.admin = true;
-      if (s.verified) u.verified = true; // галочка Тимофея неснимаема
+      if (s.verified) u.verified = true;
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
   if (fresh && db.posts.length === 0) {
     const now = Date.now();
     db.posts.push({
-      id: uid(), author: 'Tim',
-      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории и общаться в личных сообщениях.',
-      time: now, likes: ['yulia'],
+      id: uid(), author: 'Tim', groupId: '',
+      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, создавать группы и каналы.',
+      time: now, likes: ['yulia'], photo: '',
       comments: [{ id: uid(), author: 'yulia', text: 'Отличная соцсеть!', time: now }]
     });
   }
@@ -69,18 +68,22 @@ function findUser(login) {
   const l = String(login).toLowerCase();
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
+function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
 
 function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
+  const g = post.groupId ? findGroup(post.groupId) : null;
+  const isOwner = g && g.owner === me.login;
   return {
-    id: post.id, text: post.text, time: post.time,
+    id: post.id, text: post.text, photo: post.photo || '', time: post.time,
+    groupId: post.groupId || '',
     likes: post.likes.length,
     likedByMe: post.likes.includes(me.login),
-    canDelete: post.author === me.login || me.admin,
+    canDelete: post.author === me.login || me.admin || !!isOwner,
     comments: post.comments.map((c, i) => {
       const a = findUser(c.author) || { name: c.author, login: c.author, verified: false, avatar: '' };
       return { id: c.id || ('c' + i), author: pub(a), text: c.text, time: c.time,
-               canDelete: c.author === me.login || me.admin };
+               canDelete: c.author === me.login || me.admin || !!isOwner };
     }),
     author: pub(author)
   };
@@ -92,6 +95,12 @@ function storiesView(me) {
              time: s.time, canDelete: s.author === me.login || me.admin, author: pub(author) };
   });
 }
+function groupView(g, me) {
+  return { id: g.id, type: g.type || 'group', name: g.name, description: g.description || '',
+           owner: g.owner, avatar: g.avatar || '', verified: !!g.verified, blocked: !!g.blocked,
+           members: g.members.length, joined: me ? g.members.includes(me.login) : false,
+           canManage: me ? (g.owner === me.login || me.admin) : false, time: g.createdAt };
+}
 
 // ---------- вспомогательное ----------
 function send(res, code, obj) {
@@ -101,7 +110,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 2e6) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > 6e6) req.destroy(); });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -116,6 +125,9 @@ function issueToken(user) {
   const token = crypto.randomBytes(24).toString('hex');
   db.tokens[token] = user.login;
   return token;
+}
+function checkMedia(dataUrl, prefix, maxLen) {
+  return typeof dataUrl === 'string' && dataUrl.startsWith(prefix) && dataUrl.length <= maxLen;
 }
 
 // ---------- сервер ----------
@@ -165,7 +177,7 @@ const server = http.createServer(async (req, res) => {
       const user = findUser(login);
       if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
       if (user.banned) return send(res, 403, { error: 'Аккаунт заблокирован администратором' });
-      if (typeof user.pass === 'string' && user.pass) {           // миграция старой базы
+      if (typeof user.pass === 'string' && user.pass) {
         if (user.pass === password) { user.passHash = sha(password); delete user.pass; }
         else return send(res, 401, { error: 'Неверный логин или пароль' });
       } else if (user.passHash !== sha(password)) {
@@ -178,7 +190,6 @@ const server = http.createServer(async (req, res) => {
 
     if (!me) return send(res, 401, { error: 'Войдите в аккаунт' });
 
-    // ---- я ----
     if (req.method === 'GET' && p === '/api/me') return send(res, 200, { user: pub(me) });
 
     // ---- аватар ----
@@ -193,20 +204,92 @@ const server = http.createServer(async (req, res) => {
 
     // ---- лента ----
     if (req.method === 'GET' && p === '/api/feed') {
-      const posts = db.posts.slice().sort((a, b) => b.time - a.time).map(x => postView(x, me));
+      const posts = db.posts.filter(x => !x.groupId).sort((a, b) => b.time - a.time).map(x => postView(x, me));
       return send(res, 200, { posts, stories: storiesView(me) });
     }
 
+    // ---- группы и каналы ----
+    if (req.method === 'GET' && p === '/api/groups') {
+      const type = u.searchParams.get('type');
+      const list = db.groups
+        .filter(g => (!g.blocked || me.admin) && (!type || (g.type || 'group') === type))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(g => groupView(g, me));
+      return send(res, 200, { groups: list });
+    }
+
+    if (req.method === 'POST' && p === '/api/groups') {
+      const name = String(body.name || '').trim().slice(0, 40);
+      const description = String(body.description || '').trim().slice(0, 300);
+      const type = body.type === 'channel' ? 'channel' : 'group';
+      if (name.length < 2) return send(res, 400, { error: 'Название минимум 2 символа' });
+      const g = { id: uid(), type, name, description, owner: me.login, avatar: '',
+                  verified: false, blocked: false, members: [me.login], createdAt: Date.now() };
+      db.groups.push(g);
+      saveDb();
+      return send(res, 200, { group: groupView(g, me) });
+    }
+
+    if (req.method === 'GET' && (m = p.match(/^\/api\/group\/([a-z0-9]+)$/))) {
+      const g = findGroup(m[1]);
+      if (!g) return send(res, 404, { error: 'Группа не найдена' });
+      const posts = db.posts.filter(x => x.groupId === g.id)
+        .sort((a, b) => b.time - a.time).map(x => postView(x, me));
+      const owner = findUser(g.owner);
+      return send(res, 200, { group: groupView(g, me),
+        ownerInfo: owner ? pub(owner) : { name: g.owner, login: g.owner, verified: false, avatar: '' },
+        posts });
+    }
+
+    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/join$/))) {
+      const g = findGroup(m[1]);
+      if (!g) return send(res, 404, { error: 'Не найдено' });
+      if (g.blocked) return send(res, 403, { error: (g.type === 'channel' ? 'Канал' : 'Группа') + ' заблокирован(а)' });
+      const i = g.members.indexOf(me.login);
+      if (i === -1) g.members.push(me.login); else g.members.splice(i, 1);
+      saveDb();
+      return send(res, 200, { joined: i === -1, members: g.members.length });
+    }
+
+    // аватар группы или канала (владелец или админ)
+    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/avatar$/))) {
+      const g = findGroup(m[1]);
+      if (!g) return send(res, 404, { error: 'Не найдено' });
+      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может менять аватар' });
+      const av = String(body.avatar || '');
+      if (av && (!av.startsWith('data:image/') || av.length > 300000))
+        return send(res, 400, { error: 'Слишком большое изображение (до ~200 КБ)' });
+      g.avatar = av;
+      saveDb();
+      return send(res, 200, { group: groupView(g, me) });
+    }
+
+    // ---- посты ----
     if (req.method === 'POST' && p === '/api/posts') {
       const text = String(body.text || '').trim().slice(0, 1000);
-      if (!text) return send(res, 400, { error: 'Пост не может быть пустым' });
-      const post = { id: uid(), author: me.login, text, time: Date.now(), likes: [], comments: [] };
+      const photo = String(body.photo || '');
+      if (!text && !photo) return send(res, 400, { error: 'Пост не может быть пустым' });
+      if (photo && !checkMedia(photo, 'data:image/', 700000))
+        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
+      let groupId = '';
+      if (body.groupId) {
+        const g = findGroup(String(body.groupId));
+        if (!g) return send(res, 404, { error: 'Не найдено' });
+        if (g.blocked) return send(res, 403, { error: (g.type === 'channel' ? 'Канал' : 'Группа') + ' заблокирован(а)' });
+        if (g.type === 'channel') {
+          if (g.owner !== me.login && !me.admin)
+            return send(res, 403, { error: 'В канале публикуют только владелец и админ' });
+        } else if (!g.members.includes(me.login)) {
+          return send(res, 403, { error: 'Писать могут только участники группы' });
+        }
+        groupId = g.id;
+      }
+      const post = { id: uid(), author: me.login, text, photo, groupId, time: Date.now(), likes: [], comments: [] };
       db.posts.push(post);
       saveDb();
       return send(res, 200, { post: postView(post, me) });
     }
 
-    let m;
     if (req.method === 'POST' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/like$/))) {
       const post = db.posts.find(x => x.id === m[1]);
       if (!post) return send(res, 404, { error: 'Пост не найден' });
@@ -226,30 +309,32 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // удаление комментария: свой или админом — любой
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/comment\/([a-z0-9]+)$/))) {
       const post = db.posts.find(x => x.id === m[1]);
       if (!post) return send(res, 404, { error: 'Пост не найден' });
       const idx = post.comments.findIndex((c, i) => (c.id || ('c' + i)) === m[2]);
       if (idx === -1) return send(res, 404, { error: 'Комментарий не найден' });
-      if (post.comments[idx].author !== me.login && !me.admin)
-        return send(res, 403, { error: 'Можно удалять только свои комментарии' });
+      const g = post.groupId ? findGroup(post.groupId) : null;
+      const canDel = post.comments[idx].author === me.login || me.admin || (g && g.owner === me.login);
+      if (!canDel) return send(res, 403, { error: 'Можно удалять только свои комментарии' });
       post.comments.splice(idx, 1);
       saveDb();
       return send(res, 200, { ok: true });
     }
 
-    // удаление поста: свой или админом — любой
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)$/))) {
       const idx = db.posts.findIndex(x => x.id === m[1]);
       if (idx === -1) return send(res, 404, { error: 'Пост не найден' });
-      if (db.posts[idx].author !== me.login && !me.admin) return send(res, 403, { error: 'Можно удалять только свои посты' });
+      const post = db.posts[idx];
+      const g = post.groupId ? findGroup(post.groupId) : null;
+      if (post.author !== me.login && !me.admin && !(g && g.owner === me.login))
+        return send(res, 403, { error: 'Можно удалять только свои посты' });
       db.posts.splice(idx, 1);
       saveDb();
       return send(res, 200, { ok: true });
     }
 
-    // ---- истории (как во ВКонтакте: фото + название снизу) ----
+    // ---- истории ----
     if (req.method === 'GET' && p === '/api/stories') return send(res, 200, { stories: storiesView(me) });
 
     if (req.method === 'POST' && p === '/api/stories') {
@@ -259,13 +344,12 @@ const server = http.createServer(async (req, res) => {
         return send(res, 400, { error: 'Прикрепите фото для истории' });
       if (photo.length > 700000)
         return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
-      db.stories = activeStories(); // выкинуть протухшие
+      db.stories = activeStories();
       db.stories.push({ id: uid(), author: me.login, photo, text, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
     }
 
-    // удаление истории: своя или админом — любая
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/stories\/([a-z0-9]+)$/))) {
       const idx = db.stories.findIndex(x => x.id === m[1]);
       if (idx === -1) return send(res, 404, { error: 'История не найдена' });
@@ -290,7 +374,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (m = p.match(/^\/api\/profile\/(.+)$/))) {
       const target = findUser(decodeURIComponent(m[1]));
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      const posts = db.posts.filter(x => x.author === target.login)
+      const posts = db.posts.filter(x => x.author === target.login && !x.groupId)
         .sort((a, b) => b.time - a.time).map(x => postView(x, me));
       return send(res, 200, { user: pub(target), banned: !!target.banned, posts });
     }
@@ -316,14 +400,20 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- сообщения ----
+    // ---- сообщения с отчётами о прочтении ----
     if (req.method === 'GET' && p === '/api/messages') {
       const dialogs = {};
       for (const msg of db.messages) {
         if (msg.from !== me.login && msg.to !== me.login) continue;
         const partner = msg.from === me.login ? msg.to : msg.from;
-        if (!dialogs[partner] || dialogs[partner].time < msg.time)
-          dialogs[partner] = { partner, text: msg.text, time: msg.time, fromMe: msg.from === me.login };
+        const unread = msg.to === me.login && !msg.read ? 1 : 0;
+        if (!dialogs[partner]) dialogs[partner] = { partner, text: msg.text, time: msg.time, fromMe: msg.from === me.login, unread: 0 };
+        if (dialogs[partner].time <= msg.time) {
+          dialogs[partner].text = msg.text;
+          dialogs[partner].time = msg.time;
+          dialogs[partner].fromMe = msg.from === me.login;
+        }
+        dialogs[partner].unread += unread;
       }
       const list = Object.values(dialogs).sort((a, b) => b.time - a.time).map(d => {
         const pi = findUser(d.partner);
@@ -334,20 +424,33 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/messages\/(.+)$/))) {
       const partner = decodeURIComponent(m[1]);
+      let changed = false;
       const msgs = db.messages
         .filter(x => (x.from === me.login && x.to === partner) || (x.from === partner && x.to === me.login))
-        .sort((a, b) => a.time - b.time)
-        .map(x => ({ from: x.from, text: x.text, time: x.time, fromMe: x.from === me.login }));
-      return send(res, 200, { messages: msgs });
+        .sort((a, b) => a.time - b.time);
+      for (const x of msgs) {
+        if (x.to === me.login && !x.read) { x.read = true; changed = true; }
+      }
+      if (changed) saveDb();
+      return send(res, 200, { messages: msgs.map(x => ({
+        from: x.from, text: x.text || '', photo: x.photo || '', audio: x.audio || '',
+        time: x.time, fromMe: x.from === me.login, read: !!x.read
+      })) });
     }
 
     if (req.method === 'POST' && p === '/api/messages') {
       const to = String(body.to || '').trim();
       const text = String(body.text || '').trim().slice(0, 1000);
+      const photo = String(body.photo || '');
+      const audio = String(body.audio || '');
       const target = findUser(to);
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      if (!text) return send(res, 400, { error: 'Пустое сообщение' });
-      db.messages.push({ id: uid(), from: me.login, to: target.login, text, time: Date.now() });
+      if (!text && !photo && !audio) return send(res, 400, { error: 'Пустое сообщение' });
+      if (photo && !checkMedia(photo, 'data:image/', 700000))
+        return send(res, 400, { error: 'Фото слишком большое' });
+      if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
+        return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
+      db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, audio, read: false, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
     }
@@ -358,6 +461,11 @@ const server = http.createServer(async (req, res) => {
 
       if (req.method === 'GET' && p === '/api/admin/users') {
         return send(res, 200, { users: db.users.map(x => ({ ...pub(x), banned: !!x.banned, itIsMe: x.login === me.login })) });
+      }
+
+      if (req.method === 'GET' && (m = p.match(/^\/api\/admin\/(groups|channels)$/))) {
+        const type = m[1] === 'channels' ? 'channel' : 'group';
+        return send(res, 200, { groups: db.groups.filter(g => (g.type || 'group') === type).map(g => groupView(g, me)) });
       }
 
       const target = findUser(String(body.login || ''));
@@ -384,10 +492,37 @@ const server = http.createServer(async (req, res) => {
         db.posts = db.posts.filter(x => x.author !== target.login);
         db.stories = db.stories.filter(x => x.author !== target.login);
         db.messages = db.messages.filter(x => x.from !== target.login && x.to !== target.login);
+        for (const g of db.groups) g.members = g.members.filter(x => x !== target.login);
         for (const post of db.posts) {
           post.likes = post.likes.filter(l => l !== target.login);
           post.comments = post.comments.filter(c => c.author !== target.login);
         }
+        db.groups = db.groups.filter(g => g.owner !== target.login);
+        saveDb();
+        return send(res, 200, { ok: true });
+      }
+
+      // ---- действия над группами и каналами ----
+      const gTarget = findGroup(String(body.id || ''));
+
+      if (req.method === 'POST' && p === '/api/admin/group/block') {
+        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
+        gTarget.blocked = !gTarget.blocked;
+        saveDb();
+        return send(res, 200, { blocked: gTarget.blocked });
+      }
+
+      if (req.method === 'POST' && p === '/api/admin/group/verify') {
+        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
+        gTarget.verified = !gTarget.verified;
+        saveDb();
+        return send(res, 200, { verified: gTarget.verified });
+      }
+
+      if (req.method === 'POST' && p === '/api/admin/group/delete') {
+        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
+        db.groups = db.groups.filter(g => g.id !== gTarget.id);
+        db.posts = db.posts.filter(x => x.groupId !== gTarget.id);
         saveDb();
         return send(res, 200, { ok: true });
       }
