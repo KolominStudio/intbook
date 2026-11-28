@@ -45,6 +45,7 @@
   .btn-blue:hover { background: #365899; }
   .btn-gray { background: #f5f6f7; border: 1px solid #ccd0d5; color: #4b4f56; border-radius: 3px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
   .btn-del { background: #fdeef0; border: 1px solid #e8b4bb; color: #b02a37; border-radius: 3px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
+  .btn-rec { background: #b02a37; color: #fff; border: none; border-radius: 20px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
 
   /* ---- аватары ---- */
   .avatar { color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: bold; flex-shrink: 0; overflow: hidden; }
@@ -55,14 +56,15 @@
   .avatar-clickable { cursor: pointer; position: relative; }
   .avatar-clickable::after { content: '✎'; position: absolute; right: -2px; bottom: -2px; background: #4267b2; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
   .avatar-center { display: flex; justify-content: center; margin-bottom: 10px; }
-  #avatar-input, #story-input { display: none; }
+  #avatar-input, #story-input, #group-avatar-input, #post-photo-input, #msg-photo-input { display: none; }
 
   /* ---- композер ---- */
   #post-text { width: 100%; min-height: 70px; border: 1px solid #ccd0d5; border-radius: 4px; padding: 10px; font: inherit; resize: vertical; }
   .composer-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
   .spacer { flex: 1; }
+  .post-photo-preview { max-width: 180px; max-height: 120px; border-radius: 6px; margin-top: 8px; display: block; }
 
-  /* ---- истории как во ВКонтакте ---- */
+  /* ---- истории ---- */
   .stories-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 14px; }
   .story-item { width: 110px; height: 160px; border-radius: 10px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; position: relative; overflow: hidden; background-size: cover; background-position: center; }
   .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.6)); }
@@ -74,10 +76,8 @@
   .g4 { background: linear-gradient(135deg,#eb3349,#f45c43); }
   .g5 { background: linear-gradient(135deg,#2193b0,#6dd5ed); }
 
-  /* окно создания истории */
   .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; margin-bottom: 10px; background: #000; }
 
-  /* просмотр истории */
   #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: #000; }
   #story-content { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 14px; }
   #story-img { max-width: 94%; max-height: 76%; border-radius: 10px; object-fit: contain; }
@@ -88,6 +88,7 @@
   .post-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
   .post-time { color: #8a8d91; font-size: 12px; }
   .post-text { margin: 4px 0 6px; white-space: pre-wrap; word-break: break-word; }
+  .post-photo { width: 100%; max-height: 420px; object-fit: cover; border-radius: 4px; margin: 6px 0; display: block; }
   .post-del { margin-left: auto; color: #8a8d91; cursor: pointer; font-size: 20px; }
   .post-del:hover { color: #b02a37; }
   .post-actions { display: flex; gap: 6px; border-top: 1px solid #e5e6ea; margin-top: 10px; padding-top: 6px; }
@@ -102,13 +103,12 @@
   .comment-input-row { display: flex; gap: 6px; margin-top: 8px; }
   .comment-input-row input { flex: 1; padding: 7px 10px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 13px; }
 
-  /* ---- галочка ---- */
-  .vcheck { color: #4da6f0; font-size: 15px; cursor: pointer; margin-left: 4px; font-weight: bold; }
+  /* ---- галочка: SVG, всегда синяя ---- */
+  .vcheck { margin-left: 4px; vertical-align: middle; cursor: pointer; }
 
   /* ---- модальные окна ---- */
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .modal-window { background: #1c1c1c; border-radius: 12px; padding: 24px; width: 100%; max-width: 400px; text-align: center; position: relative; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-height: 92vh; overflow-y: auto; }
-  .modal-check-icon { width: 70px; height: 70px; border: 3px solid #4da6f0; border-radius: 50%; color: #4da6f0; font-size: 34px; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; font-weight: bold; }
   .modal-title { color: #fff; font-size: 22px; margin-bottom: 12px; }
   .modal-text { color: #b0b0b0; font-size: 15px; line-height: 1.5; }
   .close-modal { position: absolute; top: 10px; right: 16px; color: #888; font-size: 24px; cursor: pointer; }
@@ -119,24 +119,38 @@
   .dialog-row { padding: 10px 8px; border-bottom: 1px solid #f0f2f5; cursor: pointer; border-radius: 4px; display: flex; gap: 8px; align-items: center; }
   .dialog-row:hover, .dialog-row.active { background: #f0f2f5; }
   .dialog-row .d-text { color: #8a8d91; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .unread-badge { background: #4267b2; color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; margin-left: auto; flex-shrink: 0; }
   .chat-header { font-weight: bold; padding-bottom: 8px; border-bottom: 1px solid #e5e6ea; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
   #chat-list { height: 360px; overflow-y: auto; padding: 4px; }
   .msg { max-width: 75%; padding: 8px 12px; border-radius: 12px; margin-bottom: 8px; word-break: break-word; }
   .msg-them { background: #f0f2f5; }
   .msg-me { background: #4267b2; color: #fff; margin-left: auto; }
-  .msg-time { font-size: 11px; opacity: .7; margin-top: 3px; }
-  .chat-input-row { display: flex; gap: 8px; margin-top: 8px; }
+  .msg-photo { max-width: 240px; max-height: 240px; border-radius: 8px; display: block; margin-bottom: 4px; }
+  .msg-audio { width: 230px; max-width: 100%; margin-bottom: 4px; }
+  .msg-time { font-size: 11px; opacity: .8; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
+  .chat-input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   .chat-input-row input { flex: 1; padding: 8px 10px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 14px; }
+  .ico-btn { background: #f5f6f7; border: 1px solid #ccd0d5; border-radius: 50%; width: 38px; height: 38px; cursor: pointer; font-size: 16px; flex-shrink: 0; }
+  .ico-btn:hover { background: #e9ebee; }
+  .ico-btn.recording { background: #b02a37; color: #fff; border-color: #b02a37; }
 
-  /* ---- профиль ---- */
-  .profile-head { display: flex; gap: 16px; align-items: center; }
-  .profile-bio { margin-top: 6px; color: #4b4f56; }
+  /* ---- группы и каналы ---- */
+  .group-row { display: flex; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid #f0f2f5; flex-wrap: wrap; }
+  .group-info { flex: 1; min-width: 160px; }
+  .group-desc { color: #8a8d91; font-size: 12px; }
+  .group-head { display: flex; gap: 16px; align-items: center; }
+  .member-count { color: #8a8d91; font-size: 13px; margin-top: 2px; }
+  .tag-type { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; background: #e7f0ff; color: #365899; }
 
   /* ---- админка ---- */
+  .admin-tabs { display: flex; margin-bottom: 14px; }
+  .admin-tabs button { flex: 1; padding: 10px; border: none; background: #f5f6f7; font-weight: bold; cursor: pointer; color: #4b4f56; font-size: 13px; }
+  .admin-tabs button.active { background: #4267b2; color: #fff; }
   .admin-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #f0f2f5; flex-wrap: wrap; align-items: center; }
-  .tag-banned, .tag-admin { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
+  .tag-banned, .tag-admin, .tag-blocked { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
   .tag-banned { background: #fdeef0; color: #b02a37; }
   .tag-admin { background: #e7f0ff; color: #365899; }
+  .tag-blocked { background: #fdeef0; color: #b02a37; }
   .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
   /* ---- подвал ---- */
@@ -149,7 +163,7 @@
     .messages-wrap { grid-template-columns: 1fr; }
     .logo { font-size: 20px; }
     .header-right span { display: none; }
-    .profile-head { flex-direction: column; text-align: center; }
+    .profile-head, .group-head { flex-direction: column; text-align: center; }
     #chat-list { height: 280px; }
   }
 </style>
@@ -201,6 +215,7 @@
     </div>
     <nav>
       <button data-view="feed" class="active" onclick="showView('feed')">Лента</button>
+      <button data-view="groups" onclick="showView('groups')">Группы</button>
       <button data-view="messages" onclick="showView('messages')">Сообщения</button>
       <button data-view="profile" onclick="showView('profile')">Профиль</button>
       <button data-view="settings" onclick="showView('settings')">Настройки</button>
@@ -212,16 +227,41 @@
     <!-- ЛЕНТА -->
     <section id="view-feed" class="view">
       <div class="card">
+        <img id="post-photo-preview" class="post-photo-preview hidden" alt="">
         <textarea id="post-text" placeholder="Что у вас нового?"></textarea>
         <div class="composer-row">
-          <button class="btn-gray" onclick="pickStory()">📷 Добавить историю</button>
+          <button class="btn-gray" onclick="pickStory()">📷 История</button>
+          <button class="btn-gray" onclick="document.getElementById('post-photo-input').click()">🖼 Фото к посту</button>
           <span class="spacer"></span>
           <button class="btn-blue" onclick="addPost()">Опубликовать</button>
         </div>
+        <input type="file" id="post-photo-input" accept="image/*">
       </div>
       <div class="stories-row" id="stories-row"></div>
       <div id="feed-list"></div>
     </section>
+
+    <!-- ГРУППЫ И КАНАЛЫ -->
+    <section id="view-groups" class="view hidden">
+      <div class="card">
+        <h3 style="margin-bottom:10px">Создать</h3>
+        <select id="gr-type" class="settings-input">
+          <option value="group">Группа (пишут все участники)</option>
+          <option value="channel">Канал (пишет только владелец)</option>
+        </select>
+        <input id="gr-name" class="settings-input" placeholder="Название">
+        <input id="gr-desc" class="settings-input" placeholder="Описание (необязательно)">
+        <button class="btn-blue" onclick="createGroup()">Создать</button>
+        <div class="form-error" id="gr-error"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px">Группы и каналы</h3>
+        <div id="groups-list"></div>
+      </div>
+    </section>
+
+    <!-- СТРАНИЦА ГРУППЫ/КАНАЛА -->
+    <section id="view-group" class="view hidden"><div id="group-box"></div></section>
 
     <!-- СООБЩЕНИЯ -->
     <section id="view-messages" class="view hidden">
@@ -230,10 +270,14 @@
         <div class="card">
           <div id="chat-partner" class="chat-header">Выберите диалог</div>
           <div id="chat-list"></div>
+          <img id="msg-photo-preview" class="post-photo-preview hidden" alt="">
           <div class="chat-input-row">
+            <button class="ico-btn" onclick="document.getElementById('msg-photo-input').click()" title="Прикрепить фото">🖼</button>
+            <button class="ico-btn" id="mic-btn" onclick="toggleRecording()" title="Голосовое сообщение">🎙</button>
             <input id="chat-input" placeholder="Сообщение...">
-            <button class="btn-blue" onclick="sendMessage()">Отправить</button>
+            <button class="btn-blue" onclick="sendMessage()">➤</button>
           </div>
+          <input type="file" id="msg-photo-input" accept="image/*">
         </div>
       </div>
     </section>
@@ -245,9 +289,7 @@
     <section id="view-settings" class="view hidden">
       <div class="card">
         <h3 style="margin-bottom:10px">Аватар</h3>
-        <div class="avatar-center">
-          <span id="settings-avatar"></span>
-        </div>
+        <div class="avatar-center"><span id="settings-avatar"></span></div>
         <input type="file" id="avatar-input" accept="image/*">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn-blue" onclick="document.getElementById('avatar-input').click()">Загрузить фото</button>
@@ -273,8 +315,14 @@
     <!-- АДМИНКА -->
     <section id="view-admin" class="view hidden">
       <div class="card">
-        <h3 style="margin-bottom:10px">Управление пользователями</h3>
-        <div id="admin-list"></div>
+        <div class="admin-tabs">
+          <button id="atab-users" class="active" onclick="switchAdminTab('users')">Пользователи</button>
+          <button id="atab-groups" onclick="switchAdminTab('groups')">Группы</button>
+          <button id="atab-channels" onclick="switchAdminTab('channels')">Каналы</button>
+        </div>
+        <div id="admin-users-list"></div>
+        <div id="admin-groups-list" style="display:none"></div>
+        <div id="admin-channels-list" style="display:none"></div>
       </div>
     </section>
 
@@ -318,9 +366,9 @@
 <div id="verify-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeVerifyModal()">
   <div class="modal-window">
     <span class="close-modal" onclick="closeVerifyModal()">&times;</span>
-    <div class="modal-check-icon">✔</div>
+    <div class="modal-check-icon" id="modal-check-icon"></div>
     <h2 class="modal-title">Верифицированный профиль</h2>
-    <p class="modal-text">Профиль подтверждён Командой <strong>Kolomin Studio</strong>. Он действительно принадлежит известной личности, проекту или бренду.</p>
+    <p class="modal-text">Подтверждено Командой <strong>Kolomin Studio</strong>. Это действительно известная личность, проект или бренд.</p>
   </div>
 </div>
 
@@ -333,6 +381,12 @@ let CHAT_WITH = null;
 let LAST_FEED = [];
 let CURRENT_STORY = null;
 let PENDING_STORY = null;
+let CURRENT_GROUP = null;
+let ADMIN_TAB = 'users';
+let PENDING_POST_PHOTO = '';
+let PENDING_MSG_PHOTO = '';
+let RECORDER = null;
+let REC_CHUNKS = [];
 let currentView = 'feed';
 let searchTimer = null;
 
@@ -352,7 +406,15 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- изображения (аватар и истории) ----------
+// ---------- галочка: SVG, всегда синяя в любом браузере ----------
+function checkSvg(size) {
+  return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '" onclick="openVerifyModal(event)" title="Верифицировано">' +
+         '<circle cx="12" cy="12" r="11" fill="#1877f2"/>' +
+         '<path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+}
+function vBadge() { return checkSvg(15); }
+
+// ---------- изображения ----------
 function readImageFile(file, maxSide, quality) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -381,9 +443,7 @@ function readImageFile(file, maxSide, quality) {
 // ---------- аватары ----------
 function avatarHtml(user, size, clickable) {
   const cls = 'avatar av-' + size;
-  const inner = user.avatar
-    ? '<img src="' + user.avatar + '" alt="">'
-    : esc((user.name || '?')[0].toUpperCase());
+  const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
   const bg = user.avatar ? '' : ' style="background:' + avColor(user.login) + '"';
   const click = clickable ? ' avatar-clickable" onclick="pickAvatar()" title="Сменить аватар' : '';
   return '<span class="' + cls + click + '"' + bg + '>' + inner + '</span>';
@@ -419,17 +479,12 @@ async function removeAvatar() {
 function renderSettingsAvatar() {
   $('settings-avatar').outerHTML = avatarHtml(ME, 70, true).replace('<span', '<span id="settings-avatar"');
 }
-function refreshHeader() {
-  $('header-name').textContent = ME.name;
-}
+function refreshHeader() { $('header-name').textContent = ME.name; }
 $('avatar-input').addEventListener('change', uploadAvatar);
 
-// ---------- истории как во ВКонтакте ----------
+// ---------- истории ----------
 function pickStory() { $('story-input').click(); }
-
-$('story-input') /* создаётся ниже через insertAdjacentHTML, см. init */;
 document.body.insertAdjacentHTML('beforeend', '<input type="file" id="story-input" accept="image/*">');
-
 document.getElementById('story-input').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
@@ -441,7 +496,6 @@ document.getElementById('story-input').addEventListener('change', async e => {
   } catch (err) { alert('Не удалось прочитать фото'); }
   e.target.value = '';
 });
-
 async function publishStory() {
   if (!PENDING_STORY) return;
   try {
@@ -456,15 +510,21 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// ---------- галочка и окно верификации ----------
-function vBadge(u) {
-  return u && u.verified ? '<span class="vcheck" title="Верифицированный профиль" onclick="openVerifyModal(event)">✔</span>' : '';
+// ---------- фото к посту ----------
+$('post-photo-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    PENDING_POST_PHOTO = await readImageFile(f, 1080, 0.85);
+    $('post-photo-preview').src = PENDING_POST_PHOTO;
+    $('post-photo-preview').classList.remove('hidden');
+  } catch (err) { alert('Не удалось прочитать фото'); }
+  e.target.value = '';
+});
+function clearPostPhoto() {
+  PENDING_POST_PHOTO = '';
+  $('post-photo-preview').classList.add('hidden');
 }
-function openVerifyModal(e) {
-  if (e) e.stopPropagation();
-  $('verify-modal').classList.remove('hidden');
-}
-function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
 // ---------- авторизация ----------
 function switchAuthTab(tab) {
@@ -512,7 +572,6 @@ function showAuth() {
   $('app').classList.add('hidden');
   $('auth-screen').classList.remove('hidden');
 }
-
 function logout() { showAuth(); }
 
 // ---------- приложение ----------
@@ -528,9 +587,11 @@ function showView(name) {
   $('view-' + name).classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
   if (name === 'feed') loadFeed();
+  if (name === 'groups') loadGroups();
+  if (name === 'group') loadGroup();
   if (name === 'messages') { loadDialogs(); if (CHAT_WITH) loadChat(); }
   if (name === 'profile') loadProfile(PROFILE_LOGIN || ME.login);
-  if (name === 'admin') loadAdmin();
+  if (name === 'admin') switchAdminTab(ADMIN_TAB);
   if (name === 'settings') { fillSettings(); renderSettingsAvatar(); }
   window.scrollTo(0, 0);
 }
@@ -545,15 +606,14 @@ async function loadFeed() {
 
 function renderStories(stories) {
   $('stories-row').innerHTML = stories.map(s => {
-    const bg = s.photo ? ' style="background-image:url(' + s.photo + ')"' : ' class-bg';
     const cls = 'story-item' + (s.photo ? '' : ' g' + s.gradient);
-    const caption = s.photo ? esc(s.text) : esc(s.text);
+    const bg = s.photo ? ' style="background-image:url(' + s.photo + ')"' : '';
     return `
-    <div class="${cls}"${s.photo ? bg : ''} onclick="openStory('${s.id}')">
+    <div class="${cls}"${bg} onclick="openStory('${s.id}')">
       <div class="s-shade"></div>
       <div class="s-body">
         <div class="s-author">${esc(s.author.name)}</div>
-        <div>${caption}</div>
+        <div>${esc(s.text)}</div>
       </div>
     </div>`;
   }).join('');
@@ -563,18 +623,16 @@ function openStory(id) {
   const s = LAST_FEED.find(x => x.id === id);
   if (!s) return;
   CURRENT_STORY = s;
-  const v = $('story-viewer');
   if (s.photo) {
     $('story-img').src = s.photo;
     $('story-img').style.display = '';
     $('story-caption-view').textContent = s.text || '';
   } else {
-    // старые текстовые истории без фото
     $('story-img').style.display = 'none';
     $('story-caption-view').textContent = s.text;
   }
   $('story-del-btn').classList.toggle('hidden', !s.canDelete);
-  v.classList.remove('hidden');
+  $('story-viewer').classList.remove('hidden');
 }
 function closeStory() {
   $('story-viewer').classList.add('hidden');
@@ -595,11 +653,12 @@ function renderPost(p) {
     <div class="post-head">
       ${avatarHtml(p.author, 40)}
       <div>
-        <div><span class="link" onclick="openProfile('${esc(p.author.login)}')">${esc(p.author.name)}</span>${vBadge(p.author)}</div>
+        <div><span class="link" onclick="openProfile('${esc(p.author.login)}')">${esc(p.author.name)}</span>${vBadge()}</div>
         <div class="post-time">${fmtTime(p.time)}</div>
       </div>
       ${p.canDelete ? `<span class="post-del" onclick="deletePost('${p.id}')" title="Удалить пост">&times;</span>` : ''}
     </div>
+    ${p.photo ? `<img class="post-photo" src="${p.photo}" alt="">` : ''}
     <div class="post-text">${esc(p.text)}</div>
     <div class="post-actions">
       <button class="act ${p.likedByMe ? 'liked' : ''}" onclick="likePost('${p.id}')">👍 Нравится <span>${p.likes}</span></button>
@@ -610,7 +669,7 @@ function renderPost(p) {
         <div class="comment">
           ${avatarHtml(c.author, 24)}
           <div class="c-body">
-            <span class="link" onclick="openProfile('${esc(c.author.login)}')">${esc(c.author.name)}</span>${vBadge(c.author)}:
+            <span class="link" onclick="openProfile('${esc(c.author.login)}')">${esc(c.author.name)}</span>${vBadge()}:
             ${esc(c.text)}
             <span class="muted" style="font-size:11px"> · ${fmtTime(c.time)}</span>
           </div>
@@ -626,10 +685,13 @@ function renderPost(p) {
 
 async function addPost() {
   const text = $('post-text').value.trim();
-  if (!text) return;
-  await api('/api/posts', { body: { text } });
-  $('post-text').value = '';
-  loadFeed();
+  if (!text && !PENDING_POST_PHOTO) return;
+  try {
+    await api('/api/posts', { body: { text, photo: PENDING_POST_PHOTO || undefined } });
+    $('post-text').value = '';
+    clearPostPhoto();
+    loadFeed();
+  } catch (err) { alert(err.message); }
 }
 
 async function likePost(id) {
@@ -647,24 +709,138 @@ async function commentPost(id) {
   if (!text) return;
   await api('/api/posts/' + id + '/comment', { body: { text } });
   input.value = '';
-  loadFeed();
+  await reloadCurrentPosts();
 }
 
 async function deletePost(id) {
   if (!confirm('Удалить этот пост?')) return;
   await api('/api/posts/' + id, { method: 'DELETE' });
-  loadFeed();
+  await reloadCurrentPosts();
 }
 
 async function deleteComment(postId, commentId) {
   if (!confirm('Удалить этот комментарий?')) return;
   await api('/api/posts/' + postId + '/comment/' + commentId, { method: 'DELETE' });
-  loadFeed();
+  await reloadCurrentPosts();
+}
+
+async function reloadCurrentPosts() {
+  if (currentView === 'group' && CURRENT_GROUP) await loadGroup();
+  else if (currentView === 'profile' && PROFILE_LOGIN) await loadProfile(PROFILE_LOGIN);
+  else await loadFeed();
 }
 
 function toggleComments(id) {
   const box = $('c-' + id);
   box.style.display = box.style.display === 'none' ? '' : 'none';
+}
+
+// ---------- группы и каналы ----------
+async function loadGroups() {
+  const data = await api('/api/groups');
+  $('groups-list').innerHTML = data.groups.length
+    ? data.groups.map(g => `
+      <div class="group-row">
+        ${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40)}
+        <div class="group-info">
+          <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge()}
+          <span class="tag-type">${g.type === 'channel' ? 'Канал' : 'Группа'}</span>
+          <div class="group-desc">${esc(g.description)}</div>
+          <div class="group-desc">${g.type === 'channel' ? 'Подписчиков' : 'Участников'}: ${g.members}</div>
+        </div>
+      </div>`).join('')
+    : '<div class="muted">Групп и каналов пока нет. Создайте первый!</div>';
+}
+
+async function createGroup() {
+  $('gr-error').textContent = '';
+  try {
+    await api('/api/groups', { body: { name: $('gr-name').value, description: $('gr-desc').value, type: $('gr-type').value } });
+    $('gr-name').value = '';
+    $('gr-desc').value = '';
+    loadGroups();
+  } catch (err) { $('gr-error').textContent = err.message; }
+}
+
+async function openGroup(id) {
+  CURRENT_GROUP = id;
+  showView('group');
+}
+
+document.body.insertAdjacentHTML('beforeend', '<input type="file" id="group-avatar-input" accept="image/*">');
+document.getElementById('group-avatar-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f || !CURRENT_GROUP) return;
+  try {
+    const dataUrl = await readImageFile(f, 256, 0.85);
+    await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
+    loadGroup();
+  } catch (err) { alert(err.message); }
+  e.target.value = '';
+});
+
+async function loadGroup() {
+  if (!CURRENT_GROUP) return;
+  const data = await api('/api/group/' + CURRENT_GROUP);
+  const g = data.group;
+  const isChannel = g.type === 'channel';
+  $('group-box').innerHTML = `
+    <div class="card group-head">
+      <span id="group-avatar">${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, g.canManage && !g.blocked)}</span>
+      <div>
+        <h2>${esc(g.name)}${vBadge()}${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}</h2>
+        <div class="member-count">${isChannel ? 'Подписчиков' : 'Участников'}: ${g.members} · Владелец: <span class="link" onclick="openProfile('${esc(data.ownerInfo.login)}')">${esc(data.ownerInfo.name)}</span></div>
+        <div class="profile-bio">${esc(g.description) || '<i>Без описания</i>'}</div>
+        ${!g.blocked ? `<div style="margin-top:10px"><button class="btn-blue" onclick="toggleJoin('${g.id}')">${g.joined ? (isChannel ? 'Отписаться' : 'Выйти из группы') : (isChannel ? 'Подписаться' : 'Вступить в группу')}</button></div>` : ''}
+      </div>
+    </div>
+    ${g.blocked
+      ? `<div class="card muted">${isChannel ? 'Канал' : 'Группа'} заблокирован(а) администратором.</div>`
+      : (g.canManage
+        ? `<div class="card">
+            <img id="gpost-photo-preview" class="post-photo-preview hidden" alt="">
+            <textarea id="gpost-text" placeholder="${isChannel ? 'Новая публикация в канале...' : 'Написать в группу...'}"></textarea>
+            <div class="composer-row">
+              <button class="btn-gray" onclick="document.getElementById('gpost-photo-input').click()">🖼 Фото</button>
+              <span class="spacer"></span>
+              <button class="btn-blue" onclick="addGroupPost('${g.id}')">Опубликовать</button>
+            </div>
+            <input type="file" id="gpost-photo-input" accept="image/*">
+           </div>`
+        : (g.joined
+          ? (isChannel ? '<div class="card muted">Вы подписаны на канал. Публикуют только владелец и админ.</div>' : '<div class="card muted">Вы участник группы.</div>')
+          : `<div class="card muted">${isChannel ? 'Подпишитесь, чтобы видеть новые публикации.' : 'Вступите в группу, чтобы писать посты.'}</div>`))}
+    <div id="group-posts">
+      ${g.blocked ? '' : (data.posts.map(renderPost).join('') || `<div class="card muted">Публикаций пока нет</div>`)}
+    </div>`;
+  $('gpost-photo-input').addEventListener('change', async e => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    try {
+      window.GROUP_POST_PHOTO = await readImageFile(f, 1080, 0.85);
+      $('gpost-photo-preview').src = window.GROUP_POST_PHOTO;
+      $('gpost-photo-preview').classList.remove('hidden');
+    } catch (err) { alert('Не удалось прочитать фото'); }
+    e.target.value = '';
+  });
+}
+
+async function toggleJoin(id) {
+  await api('/api/group/' + id + '/join', { method: 'POST' });
+  loadGroup();
+}
+
+async function addGroupPost(id) {
+  const input = $('gpost-text');
+  const text = input.value.trim();
+  const photo = window.GROUP_POST_PHOTO || '';
+  if (!text && !photo) return;
+  try {
+    await api('/api/posts', { body: { text, photo: photo || undefined, groupId: id } });
+    input.value = '';
+    window.GROUP_POST_PHOTO = '';
+    loadGroup();
+  } catch (err) { alert(err.message); }
 }
 
 // ---------- сообщения ----------
@@ -674,10 +850,11 @@ async function loadDialogs() {
     ? data.dialogs.map(d => `
       <div class="dialog-row ${d.partner === CHAT_WITH ? 'active' : ''}" onclick="openChat('${esc(d.partner)}')">
         ${avatarHtml(d.partnerInfo, 24)}
-        <div>
-          <div>${esc(d.partnerInfo.name)}${vBadge(d.partnerInfo)}</div>
-          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text)} · ${fmtTime(d.time)}</div>
+        <div style="flex:1;min-width:0">
+          <div>${esc(d.partnerInfo.name)}</div>
+          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || (d.partnerPhoto ? '📷 Фото' : ''))} · ${fmtTime(d.time)}</div>
         </div>
+        ${d.unread ? `<span class="unread-badge">${d.unread}</span>` : ''}
       </div>`).join('')
     : '<div class="muted" style="padding:20px">Диалогов пока нет. Найдите человека через поиск и напишите ему!</div>';
 }
@@ -696,23 +873,87 @@ async function loadChat() {
   if (!CHAT_WITH) return;
   const data = await api('/api/messages/' + encodeURIComponent(CHAT_WITH));
   const info = await api('/api/profile/' + encodeURIComponent(CHAT_WITH));
-  $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge(info.user) + '</span>';
+  $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge() + '</span>';
   $('chat-list').innerHTML = data.messages.map(msg => `
     <div class="msg ${msg.fromMe ? 'msg-me' : 'msg-them'}">
-      ${esc(msg.text)}
-      <div class="msg-time">${fmtTime(msg.time)}</div>
+      ${msg.photo ? `<img class="msg-photo" src="${msg.photo}" alt="">` : ''}
+      ${msg.audio ? `<audio class="msg-audio" controls src="${msg.audio}"></audio>` : ''}
+      ${esc(msg.text || '')}
+      <div class="msg-time">${fmtTime(msg.time)}${msg.fromMe ? readTicks(msg.read) : ''}</div>
     </div>`).join('') || '<div class="muted" style="text-align:center;padding:20px">Начните переписку</div>';
   $('chat-list').scrollTop = $('chat-list').scrollHeight;
+  if (data.messages.length) loadDialogs();
+}
+
+// отчёт о прочтении: одна галочка — доставлено, две — прочитано
+function readTicks(read) {
+  const blue = 'fill="#1877f2" stroke="#1877f2"';
+  if (read) {
+    return '<svg width="16" height="10" viewBox="0 0 22 14"><path d="M1 8l4 4 8-9" fill="none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/><path d="M9 8l4 4 8-9" fill="none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  }
+  return '<svg width="11" height="10" viewBox="0 0 12 14"><path d="M1 8l4 4 8-9" fill="none" stroke-width="2.2" ' + blue + ' stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 
 async function sendMessage() {
   const input = $('chat-input');
   const text = input.value.trim();
-  if (!text || !CHAT_WITH) return;
-  await api('/api/messages', { body: { to: CHAT_WITH, text } });
-  input.value = '';
-  loadChat();
-  loadDialogs();
+  if ((!text && !PENDING_MSG_PHOTO) || !CHAT_WITH) return;
+  try {
+    await api('/api/messages', { body: { to: CHAT_WITH, text, photo: PENDING_MSG_PHOTO || undefined } });
+    input.value = '';
+    PENDING_MSG_PHOTO = '';
+    $('msg-photo-preview').classList.add('hidden');
+    loadChat();
+    loadDialogs();
+  } catch (err) { alert(err.message); }
+}
+
+$('msg-photo-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    PENDING_MSG_PHOTO = await readImageFile(f, 1080, 0.85);
+    $('msg-photo-preview').src = PENDING_MSG_PHOTO;
+    $('msg-photo-preview').classList.remove('hidden');
+  } catch (err) { alert('Не удалось прочитать фото'); }
+  e.target.value = '';
+});
+
+// ---------- голосовые сообщения ----------
+async function toggleRecording() {
+  if (RECORDER) {
+    RECORDER.stop();
+    return;
+  }
+  if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { alert('Запись звука не поддерживается этим браузером'); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    REC_CHUNKS = [];
+    RECORDER = new MediaRecorder(stream);
+    RECORDER.ondataavailable = ev => { if (ev.data.size) REC_CHUNKS.push(ev.data); };
+    RECORDER.onstop = () => {
+      stream.getTracks().forEach(t => t.stop());
+      const blob = new Blob(REC_CHUNKS, { type: RECORDER.mimeType || 'audio/webm' });
+      const btn = $('mic-btn');
+      btn.classList.remove('recording');
+      btn.textContent = '🎙';
+      const rec = RECORDER; RECORDER = null;
+      if (blob.size > 1900000) { alert('Голосовое слишком длинное (до ~1 минуты)'); return; }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        try {
+          await api('/api/messages', { body: { to: CHAT_WITH, audio: reader.result } });
+          loadChat();
+          loadDialogs();
+        } catch (err) { alert(err.message); }
+      };
+      reader.readAsDataURL(blob);
+    };
+    RECORDER.start();
+    $('mic-btn').classList.add('recording');
+    $('mic-btn').textContent = '●';
+  } catch (err) { alert('Нет доступа к микрофону: ' + err.message); }
 }
 
 $('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
@@ -731,7 +972,7 @@ async function loadProfile(login) {
     <div class="card profile-head">
       ${avatarHtml(u, 70, u.login === ME.login)}
       <div>
-        <h2>${esc(u.name)}${vBadge(u)}</h2>
+        <h2>${esc(u.name)}${vBadge()}</h2>
         <div class="muted">@${esc(u.login)}</div>
         <div class="profile-bio">${esc(u.bio) || '<i>Био пока пусто</i>'}</div>
         ${data.banned ? '<div class="tag-banned" style="margin-top:6px;display:inline-block">Аккаунт заблокирован</div>' : ''}
@@ -774,14 +1015,27 @@ async function changePassword() {
 }
 
 // ---------- админка ----------
+function switchAdminTab(tab) {
+  ADMIN_TAB = tab;
+  $('atab-users').classList.toggle('active', tab === 'users');
+  $('atab-groups').classList.toggle('active', tab === 'groups');
+  $('atab-channels').classList.toggle('active', tab === 'channels');
+  $('admin-users-list').style.display = tab === 'users' ? '' : 'none';
+  $('admin-groups-list').style.display = tab === 'groups' ? '' : 'none';
+  $('admin-channels-list').style.display = tab === 'channels' ? '' : 'none';
+  if (tab === 'users') loadAdmin();
+  if (tab === 'groups') loadAdminEntities('groups', 'admin-groups-list');
+  if (tab === 'channels') loadAdminEntities('channels', 'admin-channels-list');
+}
+
 async function loadAdmin() {
   const data = await api('/api/admin/users');
-  $('admin-list').innerHTML = data.users.map(u => `
+  $('admin-users-list').innerHTML = data.users.map(u => `
     <div class="admin-row">
       <div style="display:flex;gap:8px;align-items:center">
         ${avatarHtml(u, 24)}
         <div>
-          <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge(u)}
+          <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge()}
           <span class="muted">@${esc(u.login)}</span>
           ${u.banned ? '<span class="tag-banned">забанен</span>' : ''}
           ${u.admin ? '<span class="tag-admin">админ</span>' : ''}
@@ -795,10 +1049,38 @@ async function loadAdmin() {
     </div>`).join('');
 }
 
+async function loadAdminEntities(kind, boxId) {
+  const data = await api('/api/admin/' + kind);
+  $(boxId).innerHTML = data.groups.length
+    ? data.groups.map(g => `
+      <div class="admin-row">
+        <div style="display:flex;gap:8px;align-items:center">
+          ${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 24)}
+          <div>
+            <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge()}
+            <span class="muted">владелец: @${esc(g.owner)}</span>
+            ${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}
+          </div>
+        </div>
+        <div class="admin-actions">
+          <button class="btn-gray" onclick="adminGroupAction('block','${g.id}','${boxId}')">${g.blocked ? 'Разблокировать' : 'Заблокировать'}</button>
+          <button class="btn-gray" onclick="adminGroupAction('verify','${g.id}','${boxId}')">${g.verified ? 'Снять галочку' : 'Выдать галочку'}</button>
+          <button class="btn-del" onclick="adminGroupAction('delete','${g.id}','${boxId}')">Удалить</button>
+        </div>
+      </div>`).join('')
+    : '<div class="muted">Пока ничего нет</div>';
+}
+
 async function adminAction(type, login) {
   if (type === 'delete' && !confirm('Удалить пользователя ' + login + ' со всеми данными?')) return;
   await api('/api/admin/' + type, { body: { login } });
   loadAdmin();
+}
+
+async function adminGroupAction(type, id, boxId) {
+  if (type === 'delete' && !confirm('Удалить вместе со всеми публикациями?')) return;
+  await api('/api/admin/group/' + type, { body: { id } });
+  loadAdminEntities(boxId.includes('channels') ? 'channels' : 'groups', boxId);
 }
 
 // ---------- поиск ----------
@@ -821,7 +1103,7 @@ async function doSearch(q) {
           <div style="display:flex;gap:8px;align-items:center">
             ${avatarHtml(u, 24)}
             <div>
-              <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge(u)}
+              <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge()}
               <span class="muted">@${esc(u.login)}</span>
             </div>
           </div>
@@ -839,6 +1121,7 @@ function fmtTime(t) {
 
 // ---------- старт ----------
 window.addEventListener('DOMContentLoaded', async () => {
+  $('modal-check-icon').innerHTML = checkSvg(70);
   if (TOKEN) {
     try {
       const data = await api('/api/me');
