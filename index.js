@@ -351,13 +351,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // ---- поиск: люди + группы + каналы ----
     if (req.method === 'GET' && p === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().toLowerCase();
-      if (!q) return send(res, 200, { users: [] });
+      if (!q) return send(res, 200, { users: [], groups: [] });
       const users = db.users
         .filter(x => !x.banned && (x.name.toLowerCase().includes(q) || x.login.toLowerCase().includes(q)))
         .map(pub);
-      return send(res, 200, { users });
+      const groups = db.groups
+        .filter(g => (!g.blocked || me.admin) &&
+          ((g.name || '').toLowerCase().includes(q) || (g.description || '').toLowerCase().includes(q)))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .map(g => groupView(g, me));
+      return send(res, 200, { users, groups });
     }
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/profile\/(.+)$/))) {
@@ -527,4 +533,4 @@ server.on('error', e => console.error('Ошибка сервера:', e.message)
 
 loadDb();
 ensureStartUsers();
-server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT)); 
+server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT));
