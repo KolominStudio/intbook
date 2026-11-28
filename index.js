@@ -36,7 +36,7 @@ function saveDb() {
   catch (e) { console.error('Не удалось сохранить базу:', e.message); }
 }
 
-function ensureStartUsers(fresh) {
+function ensureStartUsers() {
   for (const s of START_USERS) {
     let u = db.users.find(x => x.login.toLowerCase() === s.login.toLowerCase());
     if (!u) {
@@ -44,14 +44,14 @@ function ensureStartUsers(fresh) {
             admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
-      u.passHash = sha(s.password);
+      u.passHash = sha(s.password);      // пароль всегда восстановим
       delete u.pass;
       if (s.admin) u.admin = true;
       if (s.verified) u.verified = true; // Тимофей всегда с галочкой
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
-  if (fresh && db.posts.length === 0) {
+  if (db.posts.length === 0) {
     const now = Date.now();
     db.posts.push({
       id: uid(), author: 'Tim', groupId: '',
@@ -74,17 +74,17 @@ function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
 function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
   const g = post.groupId ? findGroup(post.groupId) : null;
-  const isOwner = g && g.owner === me.login;
+  const isOwner = !!(g && g.owner === me.login);
   return {
     id: post.id, text: post.text, photo: post.photo || '', time: post.time,
     groupId: post.groupId || '',
     likes: post.likes.length,
     likedByMe: post.likes.includes(me.login),
-    canDelete: post.author === me.login || me.admin || !!isOwner,
+    canDelete: post.author === me.login || me.admin || isOwner,
     comments: post.comments.map((c, i) => {
       const a = findUser(c.author) || { name: c.author, login: c.author, verified: false, avatar: '' };
       return { id: c.id || ('c' + i), author: pub(a), text: c.text, time: c.time,
-               canDelete: c.author === me.login || me.admin || !!isOwner };
+               canDelete: c.author === me.login || me.admin || isOwner };
     }),
     author: pub(author)
   };
@@ -409,7 +409,7 @@ const server = http.createServer(async (req, res) => {
         if (msg.from !== me.login && msg.to !== me.login) continue;
         const partner = msg.from === me.login ? msg.to : msg.from;
         const unread = msg.to === me.login && !msg.read ? 1 : 0;
-        if (!dialogs[partner]) dialogs[partner] = { partner, text: msg.text, time: msg.time, fromMe: msg.from === me.login, unread: 0 };
+        if (!dialogs[partner]) dialogs[partner] = { partner, text: '', time: 0, fromMe: false, unread: 0 };
         if (dialogs[partner].time <= msg.time) {
           dialogs[partner].text = msg.text;
           dialogs[partner].time = msg.time;
@@ -545,5 +545,5 @@ const server = http.createServer(async (req, res) => {
 server.on('error', e => console.error('Ошибка сервера:', e.message));
 
 loadDb();
-ensureStartUsers(true);
-server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT));
+ensureStartUsers();
+server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT)); 
