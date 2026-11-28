@@ -55,15 +55,18 @@
   .avatar-clickable { cursor: pointer; position: relative; }
   .avatar-clickable::after { content: '✎'; position: absolute; right: -2px; bottom: -2px; background: #4267b2; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
   .avatar-center { display: flex; justify-content: center; margin-bottom: 10px; }
-  #avatar-input { display: none; }
+  #avatar-input, #story-input { display: none; }
 
-  /* ---- композер и истории ---- */
+  /* ---- композер ---- */
   #post-text { width: 100%; min-height: 70px; border: 1px solid #ccd0d5; border-radius: 4px; padding: 10px; font: inherit; resize: vertical; }
   .composer-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
-  .composer-row select { padding: 8px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 13px; }
   .spacer { flex: 1; }
+
+  /* ---- истории как во ВКонтакте ---- */
   .stories-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 14px; }
-  .story-item { width: 110px; height: 160px; border-radius: 8px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+  .story-item { width: 110px; height: 160px; border-radius: 10px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; position: relative; overflow: hidden; background-size: cover; background-position: center; }
+  .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.6)); }
+  .story-item .s-body { position: relative; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .story-item .s-author { font-weight: bold; }
   .g1 { background: linear-gradient(135deg,#f7971e,#ffd200); }
   .g2 { background: linear-gradient(135deg,#56ab2f,#a8e063); }
@@ -71,8 +74,14 @@
   .g4 { background: linear-gradient(135deg,#eb3349,#f45c43); }
   .g5 { background: linear-gradient(135deg,#2193b0,#6dd5ed); }
 
-  #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; }
-  #story-content { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 24px; text-align: center; padding: 30px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  /* окно создания истории */
+  .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; margin-bottom: 10px; background: #000; }
+
+  /* просмотр истории */
+  #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: #000; }
+  #story-content { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 14px; }
+  #story-img { max-width: 94%; max-height: 76%; border-radius: 10px; object-fit: contain; }
+  #story-caption-view { color: #fff; font-size: 20px; font-weight: bold; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.6); max-width: 90%; word-break: break-word; }
   .story-del { position: absolute; top: 16px; right: 16px; z-index: 160; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: 8px 16px; cursor: pointer; font-family: inherit; font-size: 13px; }
 
   /* ---- посты ---- */
@@ -96,9 +105,9 @@
   /* ---- галочка ---- */
   .vcheck { color: #4da6f0; font-size: 15px; cursor: pointer; margin-left: 4px; font-weight: bold; }
 
-  /* ---- окно верификации ---- */
+  /* ---- модальные окна ---- */
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .modal-window { background: #1c1c1c; border-radius: 12px; padding: 34px 24px; width: 100%; max-width: 400px; text-align: center; position: relative; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .modal-window { background: #1c1c1c; border-radius: 12px; padding: 24px; width: 100%; max-width: 400px; text-align: center; position: relative; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-height: 92vh; overflow-y: auto; }
   .modal-check-icon { width: 70px; height: 70px; border: 3px solid #4da6f0; border-radius: 50%; color: #4da6f0; font-size: 34px; display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; font-weight: bold; }
   .modal-title { color: #fff; font-size: 22px; margin-bottom: 12px; }
   .modal-text { color: #b0b0b0; font-size: 15px; line-height: 1.5; }
@@ -205,14 +214,7 @@
       <div class="card">
         <textarea id="post-text" placeholder="Что у вас нового?"></textarea>
         <div class="composer-row">
-          <select id="story-gradient" title="Фон истории">
-            <option value="1">Фон: оранжевый</option>
-            <option value="2">Фон: зелёный</option>
-            <option value="3">Фон: фиолетовый</option>
-            <option value="4">Фон: красный</option>
-            <option value="5">Фон: синий</option>
-          </select>
-          <button class="btn-gray" onclick="addStory()">Добавить историю</button>
+          <button class="btn-gray" onclick="pickStory()">📷 Добавить историю</button>
           <span class="spacer"></span>
           <button class="btn-blue" onclick="addPost()">Опубликовать</button>
         </div>
@@ -292,10 +294,24 @@
   </footer>
 </div>
 
+<!-- ОКНО СОЗДАНИЯ ИСТОРИИ -->
+<div id="story-modal" class="modal-overlay hidden" onclick="if(event.target===this)cancelStory()">
+  <div class="modal-window">
+    <span class="close-modal" onclick="cancelStory()">&times;</span>
+    <h2 class="modal-title">Новая история</h2>
+    <img id="story-preview" class="story-preview" alt="">
+    <input id="story-caption" class="settings-input" placeholder="Название (можно оставить пустым)">
+    <button class="btn-blue" style="width:100%" onclick="publishStory()">Опубликовать историю</button>
+  </div>
+</div>
+
 <!-- ПРОСМОТР ИСТОРИИ -->
 <div id="story-viewer" class="hidden" onclick="closeStory()">
   <button class="story-del hidden" id="story-del-btn" onclick="deleteCurrentStory(event)">Удалить историю</button>
-  <div id="story-content"></div>
+  <div id="story-content">
+    <img id="story-img" alt="">
+    <div id="story-caption-view"></div>
+  </div>
 </div>
 
 <!-- ОКНО ВЕРИФИКАЦИИ -->
@@ -316,6 +332,7 @@ let PROFILE_LOGIN = null;
 let CHAT_WITH = null;
 let LAST_FEED = [];
 let CURRENT_STORY = null;
+let PENDING_STORY = null;
 let currentView = 'feed';
 let searchTimer = null;
 
@@ -335,6 +352,32 @@ async function api(path, opts = {}) {
   return data;
 }
 
+// ---------- изображения (аватар и истории) ----------
+function readImageFile(file, maxSide, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) {
+          const k = maxSide / Math.max(w, h);
+          w = Math.round(w * k); h = Math.round(h * k);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
 // ---------- аватары ----------
 function avatarHtml(user, size, clickable) {
   const cls = 'avatar av-' + size;
@@ -352,33 +395,11 @@ function avColor(login) {
 }
 function pickAvatar() { $('avatar-input').click(); }
 
-function readImageFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        // автообрезка под квадрат и сжатие до 256px
-        const side = Math.min(img.width, img.height);
-        const canvas = document.createElement('canvas');
-        canvas.width = 256; canvas.height = 256;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 256, 256);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
-      };
-      img.onerror = reject;
-      img.src = reader.result;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
 async function uploadAvatar() {
   const input = $('avatar-input');
   if (!input.files || !input.files[0]) return;
   try {
-    const dataUrl = await readImageFile(input.files[0]);
+    const dataUrl = await readImageFile(input.files[0], 256, 0.85);
     const data = await api('/api/avatar', { body: { avatar: dataUrl } });
     ME = data.user;
     renderSettingsAvatar();
@@ -402,6 +423,38 @@ function refreshHeader() {
   $('header-name').textContent = ME.name;
 }
 $('avatar-input').addEventListener('change', uploadAvatar);
+
+// ---------- истории как во ВКонтакте ----------
+function pickStory() { $('story-input').click(); }
+
+$('story-input') /* создаётся ниже через insertAdjacentHTML, см. init */;
+document.body.insertAdjacentHTML('beforeend', '<input type="file" id="story-input" accept="image/*">');
+
+document.getElementById('story-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    PENDING_STORY = await readImageFile(f, 1080, 0.85);
+    $('story-preview').src = PENDING_STORY;
+    $('story-caption').value = '';
+    $('story-modal').classList.remove('hidden');
+  } catch (err) { alert('Не удалось прочитать фото'); }
+  e.target.value = '';
+});
+
+async function publishStory() {
+  if (!PENDING_STORY) return;
+  try {
+    await api('/api/stories', { body: { photo: PENDING_STORY, text: $('story-caption').value.trim() } });
+    PENDING_STORY = null;
+    $('story-modal').classList.add('hidden');
+    loadFeed();
+  } catch (err) { alert(err.message); }
+}
+function cancelStory() {
+  PENDING_STORY = null;
+  $('story-modal').classList.add('hidden');
+}
 
 // ---------- галочка и окно верификации ----------
 function vBadge(u) {
@@ -491,19 +544,35 @@ async function loadFeed() {
 }
 
 function renderStories(stories) {
-  $('stories-row').innerHTML = stories.map(s => `
-    <div class="story-item g${s.gradient}" onclick="openStory('${s.id}')">
-      <div><div class="s-author">${esc(s.author.name)}</div><div>${esc(s.text)}</div></div>
-    </div>`).join('');
+  $('stories-row').innerHTML = stories.map(s => {
+    const bg = s.photo ? ' style="background-image:url(' + s.photo + ')"' : ' class-bg';
+    const cls = 'story-item' + (s.photo ? '' : ' g' + s.gradient);
+    const caption = s.photo ? esc(s.text) : esc(s.text);
+    return `
+    <div class="${cls}"${s.photo ? bg : ''} onclick="openStory('${s.id}')">
+      <div class="s-shade"></div>
+      <div class="s-body">
+        <div class="s-author">${esc(s.author.name)}</div>
+        <div>${caption}</div>
+      </div>
+    </div>`;
+  }).join('');
 }
 
 function openStory(id) {
   const s = LAST_FEED.find(x => x.id === id);
   if (!s) return;
   CURRENT_STORY = s;
-  const v = $('story-viewer'), c = $('story-content');
-  c.className = 'g' + s.gradient;
-  c.textContent = s.text;
+  const v = $('story-viewer');
+  if (s.photo) {
+    $('story-img').src = s.photo;
+    $('story-img').style.display = '';
+    $('story-caption-view').textContent = s.text || '';
+  } else {
+    // старые текстовые истории без фото
+    $('story-img').style.display = 'none';
+    $('story-caption-view').textContent = s.text;
+  }
   $('story-del-btn').classList.toggle('hidden', !s.canDelete);
   v.classList.remove('hidden');
 }
@@ -559,14 +628,6 @@ async function addPost() {
   const text = $('post-text').value.trim();
   if (!text) return;
   await api('/api/posts', { body: { text } });
-  $('post-text').value = '';
-  loadFeed();
-}
-
-async function addStory() {
-  const text = $('post-text').value.trim();
-  if (!text) return;
-  await api('/api/stories', { body: { text, gradient: $('story-gradient').value } });
   $('post-text').value = '';
   loadFeed();
 }
@@ -792,4 +853,4 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 </body>
-</html>
+</html> 
