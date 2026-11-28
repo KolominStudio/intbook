@@ -12,7 +12,6 @@
   .link:hover { text-decoration: underline; }
   .muted { color: #8a8d91; }
 
-  /* ---- вход ---- */
   #auth-screen { min-height: 100vh; background: linear-gradient(#3b5998, #2d4373); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
   .auth-logo { color: #fff; font-size: 42px; font-weight: bold; margin-bottom: 20px; letter-spacing: -1px; }
   .auth-card { background: #fff; border-radius: 6px; padding: 20px; width: 100%; max-width: 360px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
@@ -22,13 +21,11 @@
   #form-login input, #form-register input, .settings-input { width: 100%; padding: 9px 10px; border: 1px solid #ccd0d5; border-radius: 3px; margin-bottom: 10px; font-size: 14px; font-family: inherit; }
   .form-error { color: #c0392b; font-size: 13px; min-height: 18px; margin-bottom: 6px; }
 
-  /* ---- приветствие ---- */
   #load-overlay { position: fixed; inset: 0; background: #3b5998; z-index: 300; display: flex; align-items: center; justify-content: center; }
   .load-title { color: #fff; font-size: 26px; font-weight: bold; text-align: center; margin-bottom: 24px; padding: 0 16px; }
   .load-bar { width: 260px; max-width: 80vw; height: 8px; background: rgba(255,255,255,.25); border-radius: 4px; overflow: hidden; }
   .load-fill { height: 100%; width: 0; background: #fff; transition: width 1.9s linear; }
 
-  /* ---- шапка ---- */
   header { background: #3b5998; position: sticky; top: 0; z-index: 20; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
   .header-inner { max-width: 980px; margin: 0 auto; display: flex; align-items: center; gap: 12px; padding: 8px 12px; flex-wrap: wrap; }
   .logo { color: #fff; font-size: 24px; font-weight: bold; cursor: pointer; letter-spacing: -1px; white-space: nowrap; }
@@ -47,7 +44,6 @@
   .btn-del { background: #fdeef0; border: 1px solid #e8b4bb; color: #b02a37; border-radius: 3px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
   .btn-rec { background: #b02a37; color: #fff; border: none; border-radius: 20px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
 
-  /* ---- аватары ---- */
   .avatar { color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: bold; flex-shrink: 0; overflow: hidden; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .av-24 { width: 24px; height: 24px; font-size: 12px; }
@@ -58,13 +54,11 @@
   .avatar-center { display: flex; justify-content: center; margin-bottom: 10px; }
   #avatar-input, #story-input, #group-avatar-input, #post-photo-input, #msg-photo-input { display: none; }
 
-  /* ---- композер ---- */
   #post-text { width: 100%; min-height: 70px; border: 1px solid #ccd0d5; border-radius: 4px; padding: 10px; font: inherit; resize: vertical; }
   .composer-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
   .spacer { flex: 1; }
   .post-photo-preview { max-width: 180px; max-height: 120px; border-radius: 6px; margin-top: 8px; display: block; }
 
-  /* ---- истории ---- */
   .stories-row { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 10px; margin-bottom: 14px; }
   .story-item { width: 110px; height: 160px; border-radius: 10px; color: #fff; display: flex; align-items: flex-end; padding: 8px; font-size: 12px; cursor: pointer; flex-shrink: 0; position: relative; overflow: hidden; background-size: cover; background-position: center; }
   .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.6)); }
@@ -84,7 +78,6 @@
   #story-caption-view { color: #fff; font-size: 20px; font-weight: bold; text-align: center; text-shadow: 0 1px 3px rgba(0,0,0,.6); max-width: 90%; word-break: break-word; }
   .story-del { position: absolute; top: 16px; right: 16px; z-index: 160; background: rgba(0,0,0,.5); color: #fff; border: 1px solid rgba(255,255,255,.5); border-radius: 20px; padding: 8px 16px; cursor: pointer; font-family: inherit; font-size: 13px; }
 
-  /* ---- посты ---- */
   .post-head { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; }
   .post-time { color: #8a8d91; font-size: 12px; }
   .post-text { margin: 4px 0 6px; white-space: pre-wrap; word-break: break-word; }
@@ -103,18 +96,17 @@
   .comment-input-row { display: flex; gap: 6px; margin-top: 8px; }
   .comment-input-row input { flex: 1; padding: 7px 10px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 13px; }
 
-  /* ---- галочка: SVG, всегда синяя ---- */
+  /* галочка: SVG, синий зашит в картинке, кликабельная везде */
   .vcheck { margin-left: 4px; vertical-align: middle; cursor: pointer; }
 
-  /* ---- модальные окна ---- */
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
-  .modal-window { background: #1c1c1c; border-radius: 12px; padding: 24px; width: 100%; max-width: 400px; text-align: center; position: relative; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-height: 92vh; overflow-y: auto; }
+  .modal-window { background: #1c1c1c; border-radius: 12px; padding: 34px 24px; width: 100%; max-width: 400px; text-align: center; position: relative; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-height: 92vh; overflow-y: auto; }
+  .modal-check-icon { display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; }
   .modal-title { color: #fff; font-size: 22px; margin-bottom: 12px; }
   .modal-text { color: #b0b0b0; font-size: 15px; line-height: 1.5; }
   .close-modal { position: absolute; top: 10px; right: 16px; color: #888; font-size: 24px; cursor: pointer; }
   .close-modal:hover { color: #fff; }
 
-  /* ---- сообщения ---- */
   .messages-wrap { display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: start; }
   .dialog-row { padding: 10px 8px; border-bottom: 1px solid #f0f2f5; cursor: pointer; border-radius: 4px; display: flex; gap: 8px; align-items: center; }
   .dialog-row:hover, .dialog-row.active { background: #f0f2f5; }
@@ -134,7 +126,6 @@
   .ico-btn:hover { background: #e9ebee; }
   .ico-btn.recording { background: #b02a37; color: #fff; border-color: #b02a37; }
 
-  /* ---- группы и каналы ---- */
   .group-row { display: flex; gap: 10px; align-items: center; padding: 10px 4px; border-bottom: 1px solid #f0f2f5; flex-wrap: wrap; }
   .group-info { flex: 1; min-width: 160px; }
   .group-desc { color: #8a8d91; font-size: 12px; }
@@ -142,7 +133,6 @@
   .member-count { color: #8a8d91; font-size: 13px; margin-top: 2px; }
   .tag-type { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; background: #e7f0ff; color: #365899; }
 
-  /* ---- админка ---- */
   .admin-tabs { display: flex; margin-bottom: 14px; }
   .admin-tabs button { flex: 1; padding: 10px; border: none; background: #f5f6f7; font-weight: bold; cursor: pointer; color: #4b4f56; font-size: 13px; }
   .admin-tabs button.active { background: #4267b2; color: #fff; }
@@ -153,12 +143,10 @@
   .tag-blocked { background: #fdeef0; color: #b02a37; }
   .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-  /* ---- подвал ---- */
   footer { max-width: 980px; margin: 0 auto; padding: 16px 12px 34px; text-align: center; color: #606770; border-top: 1px solid #d3d6e0; }
   .kolgram-btn { display: inline-block; background: #4267b2; color: #fff; padding: 10px 24px; border-radius: 22px; text-decoration: none; font-weight: bold; margin: 8px 6px 0; }
   .kolgram-btn:hover { background: #365899; }
 
-  /* ---- телефон ---- */
   @media (max-width: 640px) {
     .messages-wrap { grid-template-columns: 1fr; }
     .logo { font-size: 20px; }
@@ -368,7 +356,7 @@
     <span class="close-modal" onclick="closeVerifyModal()">&times;</span>
     <div class="modal-check-icon" id="modal-check-icon"></div>
     <h2 class="modal-title">Верифицированный профиль</h2>
-    <p class="modal-text">Подтверждено Командой <strong>Kolomin Studio</strong>. Это действительно известная личность, проект или бренд.</p>
+    <p class="modal-text">Профиль подтверждён Командой <strong>Kolomin Studio</strong>. Он действительно принадлежит известной личности, проекту или бренду.</p>
   </div>
 </div>
 
@@ -385,6 +373,7 @@ let CURRENT_GROUP = null;
 let ADMIN_TAB = 'users';
 let PENDING_POST_PHOTO = '';
 let PENDING_MSG_PHOTO = '';
+let GROUP_POST_PHOTO = '';
 let RECORDER = null;
 let REC_CHUNKS = [];
 let currentView = 'feed';
@@ -406,11 +395,13 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- галочка: SVG, всегда синяя в любом браузере ----------
+// ---------- СИНАЯ КЛИКАБЕЛЬНАЯ ГАЛОЧКА (SVG, цвет зашит в картинку) ----------
 function checkSvg(size) {
-  return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '" onclick="openVerifyModal(event)" title="Верифицировано">' +
+  return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
+         ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
          '<circle cx="12" cy="12" r="11" fill="#1877f2"/>' +
-         '<path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+         '<path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" ' +
+         'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
 function vBadge() { return checkSvg(15); }
 
@@ -510,21 +501,12 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// ---------- фото к посту ----------
-$('post-photo-input').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  try {
-    PENDING_POST_PHOTO = await readImageFile(f, 1080, 0.85);
-    $('post-photo-preview').src = PENDING_POST_PHOTO;
-    $('post-photo-preview').classList.remove('hidden');
-  } catch (err) { alert('Не удалось прочитать фото'); }
-  e.target.value = '';
-});
-function clearPostPhoto() {
-  PENDING_POST_PHOTO = '';
-  $('post-photo-preview').classList.add('hidden');
+// ---------- окно верификации (открывается кликом по галочке) ----------
+function openVerifyModal(e) {
+  if (e) e.stopPropagation();
+  $('verify-modal').classList.remove('hidden');
 }
+function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
 // ---------- авторизация ----------
 function switchAuthTab(tab) {
@@ -694,6 +676,21 @@ async function addPost() {
   } catch (err) { alert(err.message); }
 }
 
+$('post-photo-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  try {
+    PENDING_POST_PHOTO = await readImageFile(f, 1080, 0.85);
+    $('post-photo-preview').src = PENDING_POST_PHOTO;
+    $('post-photo-preview').classList.remove('hidden');
+  } catch (err) { alert('Не удалось прочитать фото'); }
+  e.target.value = '';
+});
+function clearPostPhoto() {
+  PENDING_POST_PHOTO = '';
+  $('post-photo-preview').classList.add('hidden');
+}
+
 async function likePost(id) {
   const data = await api('/api/posts/' + id + '/like', { method: 'POST' });
   const btn = document.querySelector(`[onclick="likePost('${id}')"]`);
@@ -813,12 +810,13 @@ async function loadGroup() {
     <div id="group-posts">
       ${g.blocked ? '' : (data.posts.map(renderPost).join('') || `<div class="card muted">Публикаций пока нет</div>`)}
     </div>`;
-  $('gpost-photo-input').addEventListener('change', async e => {
+  const gp = $('gpost-photo-input');
+  if (gp) gp.addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     try {
-      window.GROUP_POST_PHOTO = await readImageFile(f, 1080, 0.85);
-      $('gpost-photo-preview').src = window.GROUP_POST_PHOTO;
+      GROUP_POST_PHOTO = await readImageFile(f, 1080, 0.85);
+      $('gpost-photo-preview').src = GROUP_POST_PHOTO;
       $('gpost-photo-preview').classList.remove('hidden');
     } catch (err) { alert('Не удалось прочитать фото'); }
     e.target.value = '';
@@ -833,12 +831,12 @@ async function toggleJoin(id) {
 async function addGroupPost(id) {
   const input = $('gpost-text');
   const text = input.value.trim();
-  const photo = window.GROUP_POST_PHOTO || '';
+  const photo = GROUP_POST_PHOTO || '';
   if (!text && !photo) return;
   try {
     await api('/api/posts', { body: { text, photo: photo || undefined, groupId: id } });
     input.value = '';
-    window.GROUP_POST_PHOTO = '';
+    GROUP_POST_PHOTO = '';
     loadGroup();
   } catch (err) { alert(err.message); }
 }
@@ -852,7 +850,7 @@ async function loadDialogs() {
         ${avatarHtml(d.partnerInfo, 24)}
         <div style="flex:1;min-width:0">
           <div>${esc(d.partnerInfo.name)}</div>
-          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || (d.partnerPhoto ? '📷 Фото' : ''))} · ${fmtTime(d.time)}</div>
+          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || (d.fromMe && !d.text ? '🖼 Фото' : ''))} · ${fmtTime(d.time)}</div>
         </div>
         ${d.unread ? `<span class="unread-badge">${d.unread}</span>` : ''}
       </div>`).join('')
@@ -919,12 +917,9 @@ $('msg-photo-input').addEventListener('change', async e => {
   e.target.value = '';
 });
 
-// ---------- голосовые сообщения ----------
+// ---------- голосовые ----------
 async function toggleRecording() {
-  if (RECORDER) {
-    RECORDER.stop();
-    return;
-  }
+  if (RECORDER) { RECORDER.stop(); return; }
   if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
   if (!navigator.mediaDevices || !window.MediaRecorder) { alert('Запись звука не поддерживается этим браузером'); return; }
   try {
@@ -935,10 +930,9 @@ async function toggleRecording() {
     RECORDER.onstop = () => {
       stream.getTracks().forEach(t => t.stop());
       const blob = new Blob(REC_CHUNKS, { type: RECORDER.mimeType || 'audio/webm' });
-      const btn = $('mic-btn');
-      btn.classList.remove('recording');
-      btn.textContent = '🎙';
-      const rec = RECORDER; RECORDER = null;
+      $('mic-btn').classList.remove('recording');
+      $('mic-btn').textContent = '🎙';
+      RECORDER = null;
       if (blob.size > 1900000) { alert('Голосовое слишком длинное (до ~1 минуты)'); return; }
       const reader = new FileReader();
       reader.onload = async () => {
@@ -1073,14 +1067,18 @@ async function loadAdminEntities(kind, boxId) {
 
 async function adminAction(type, login) {
   if (type === 'delete' && !confirm('Удалить пользователя ' + login + ' со всеми данными?')) return;
-  await api('/api/admin/' + type, { body: { login } });
-  loadAdmin();
+  try {
+    await api('/api/admin/' + type, { body: { login } });
+    loadAdmin();
+  } catch (err) { alert(err.message); }
 }
 
 async function adminGroupAction(type, id, boxId) {
   if (type === 'delete' && !confirm('Удалить вместе со всеми публикациями?')) return;
-  await api('/api/admin/group/' + type, { body: { id } });
-  loadAdminEntities(boxId.includes('channels') ? 'channels' : 'groups', boxId);
+  try {
+    await api('/api/admin/group/' + type, { body: { id } });
+    loadAdminEntities(boxId.includes('channels') ? 'channels' : 'groups', boxId);
+  } catch (err) { alert(err.message); }
 }
 
 // ---------- поиск ----------
@@ -1136,4 +1134,4 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 </body>
-</html> 
+</html>
