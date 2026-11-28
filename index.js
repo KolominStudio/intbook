@@ -44,7 +44,7 @@ function ensureStartUsers(fresh) {
             admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
-      u.passHash = sha(s.password);      // пароль всегда восстановим
+      u.passHash = sha(s.password);
       delete u.pass;
       if (s.admin) u.admin = true;
       if (s.verified) u.verified = true; // Тимофей всегда с галочкой
