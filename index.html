@@ -189,7 +189,7 @@
   <header>
     <div class="header-inner">
       <div class="logo" onclick="showView('feed')">Интбук</div>
-      <input id="search-input" placeholder="Поиск людей...">
+      <input id="search-input" placeholder="Поиск людей, групп и каналов...">
       <div class="header-right">
         <span id="header-name"></span>
         <button class="btn-light" onclick="logout()">Выйти</button>
@@ -301,10 +301,19 @@
       </div>
     </section>
 
+    <!-- ПОИСК: люди + группы + каналы -->
     <section id="view-search" class="view hidden">
       <div class="card">
-        <h3 style="margin-bottom:10px">Результаты поиска</h3>
-        <div id="search-list"></div>
+        <h3 style="margin-bottom:10px">Люди</h3>
+        <div id="search-people-box"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px">Группы</h3>
+        <div id="search-groups-box"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:10px">Каналы</h3>
+        <div id="search-channels-box"></div>
       </div>
     </section>
   </main>
@@ -440,14 +449,13 @@ function vBadge(u) {
 }
 
 // ---------- аватары ----------
-// ИСПРАВЛЕНО: avatarHtml теперь принимает имя функции клика.
-// Для профиля — pickAvatar (меняет аватар пользователя),
-// для группы/канала — pickGroupAvatar (меняет аватар группы).
-function avatarHtml(user, size, clickFn) {
+// ИСПРАВЛЕНО: третий аргумент — ГОТОВАЯ JS-команда onclick.
+// Профиль: "pickAvatar()", канал: "pickGroupAvatar('<id канала>')".
+function avatarHtml(user, size, clickCall) {
   const cls = 'avatar av-' + size;
   const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
   const bg = user.avatar ? '' : ' style="background:' + avColor(user.login) + '"';
-  const click = clickFn ? ' avatar-clickable" onclick="' + clickFn + '()" title="Сменить аватар' : '';
+  const click = clickCall ? ' avatar-clickable" onclick="' + clickCall + '" title="Сменить аватар' : '';
   return '<span class="' + cls + click + '"' + bg + '>' + inner + '</span>';
 }
 function avColor(login) {
@@ -456,20 +464,23 @@ function avColor(login) {
   return 'hsl(' + h + ',45%,55%)';
 }
 
-// Клики по аватарам
+// Клик по аватару ПРОФИЛЯ
 function pickAvatar() {
   const inp = $('avatar-input');
   inp.value = '';
   inp.click();
 }
-function pickGroupAvatar() {
-  if (!CURRENT_GROUP) { alert('Сначала откройте группу или канал'); return; }
+
+// ИСПРАВЛЕНО: клик по аватару КАНАЛА запоминает id канала в data-атрибуте инпута,
+// поэтому фото уйдёт именно в этот канал, даже если пользователь уйдёт со страницы до выбора файла
+function pickGroupAvatar(groupId) {
   const inp = $('group-avatar-input');
   inp.value = '';
+  inp.dataset.groupId = String(groupId || '');
   inp.click();
 }
 
-// Загрузка аватара ПРОФИЛЯ
+// Загрузка аватара ПРОФИЛЯ — только этот инпут меняет профиль
 async function uploadAvatar() {
   const input = $('avatar-input');
   if (!input.files || !input.files[0]) return;
@@ -492,25 +503,27 @@ async function removeAvatar() {
   } catch (err) { alert(err.message); }
 }
 function renderSettingsAvatar() {
-  $('settings-avatar').outerHTML = avatarHtml(ME, 70, 'pickAvatar').replace('<span', '<span id="settings-avatar"');
+  $('settings-avatar').outerHTML = avatarHtml(ME, 70, 'pickAvatar()').replace('<span', '<span id="settings-avatar"');
 }
 function refreshHeader() { $('header-name').textContent = ME.name; }
 
-// ИСПРАВЛЕНО: этот обработчик работает ТОЛЬКО с аватаром профиля
 $('avatar-input').addEventListener('change', uploadAvatar);
 
-// ИСПРАВЛЕНО: этот обработчик работает ТОЛЬКО с аватаром группы/канала
+// Загрузка аватара КАНАЛА — id берём из data-атрибута, выставленного при клике
 $('group-avatar-input').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f) return;
-  if (!CURRENT_GROUP) { alert('Сначала откройте группу или канал'); e.target.value = ''; return; }
+  const input = e.target;
+  const f = input.files && input.files[0];
+  const groupId = input.dataset.groupId || CURRENT_GROUP || '';
+  if (!f) { input.value = ''; return; }
+  if (!groupId) { alert('Сначала откройте группу или канал'); input.value = ''; return; }
   const dataUrl = await readImageFile(f, 256, 0.85);
-  if (!dataUrl) { e.target.value = ''; alert('Не удалось прочитать фото, попробуйте другое'); return; }
+  if (!dataUrl) { input.value = ''; alert('Не удалось прочитать фото, попробуйте другое'); return; }
   try {
-    await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
+    await api('/api/group/' + groupId + '/avatar', { body: { avatar: dataUrl } });
+    CURRENT_GROUP = groupId;
     loadGroup();
   } catch (err) { alert(err.message); }
-  e.target.value = '';
+  input.value = '';
 });
 
 // ---------- истории ----------
@@ -791,19 +804,22 @@ function toggleComments(id) {
 }
 
 // ---------- группы и каналы ----------
+// Строка группы/канала в списках (переиспользуется в поиске)
+function renderGroupRow(g) {
+  return '<div class="group-row">' +
+    avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40) +
+    '<div class="group-info">' +
+    '<span class="link" onclick="openGroup(\'' + g.id + '\')">' + esc(g.name) + '</span>' + vBadge(g) +
+    '<span class="tag-type">' + (g.type === 'channel' ? 'Канал' : 'Группа') + '</span>' +
+    '<div class="group-desc">' + esc(g.description) + '</div>' +
+    '<div class="group-desc">' + (g.type === 'channel' ? 'Подписчиков' : 'Участников') + ': ' + g.members + '</div>' +
+    '</div></div>';
+}
+
 async function loadGroups() {
   const data = await api('/api/groups');
   $('groups-list').innerHTML = data.groups.length
-    ? data.groups.map(g =>
-      '<div class="group-row">' +
-      avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40) +
-      '<div class="group-info">' +
-      '<span class="link" onclick="openGroup(\'' + g.id + '\')">' + esc(g.name) + '</span>' + vBadge(g) +
-      '<span class="tag-type">' + (g.type === 'channel' ? 'Канал' : 'Группа') + '</span>' +
-      '<div class="group-desc">' + esc(g.description) + '</div>' +
-      '<div class="group-desc">' + (g.type === 'channel' ? 'Подписчиков' : 'Участников') + ': ' + g.members + '</div>' +
-      '</div></div>'
-    ).join('')
+    ? data.groups.map(renderGroupRow).join('')
     : '<div class="muted">Групп и каналов пока нет. Создайте первый!</div>';
 }
 
@@ -850,8 +866,9 @@ async function loadGroup() {
 
   $('group-box').innerHTML =
     '<div class="card group-head">' +
-    // ИСПРАВЛЕНО: клик по аватару группы вызывает pickGroupAvatar, а не pickAvatar
-    '<span id="group-avatar">' + avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, (g.canManage && !g.blocked) ? 'pickGroupAvatar' : '') + '</span>' +
+    // ИСПРАВЛЕНО: id канала зашит прямо в onclick — фото уйдёт именно в этот канал
+    '<span id="group-avatar">' + avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70,
+      (g.canManage && !g.blocked) ? "pickGroupAvatar('" + g.id + "')" : '') + '</span>' +
     '<div>' +
     '<h2>' + esc(g.name) + vBadge(g) + (g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : '') + '</h2>' +
     '<div class="member-count">' + (isChannel ? 'Подписчиков' : 'Участников') + ': ' + g.members +
@@ -1039,7 +1056,7 @@ async function loadProfile(login) {
   const u = data.user;
   $('profile-box').innerHTML =
     '<div class="card profile-head">' +
-    avatarHtml(u, 70, u.login === ME.login ? 'pickAvatar' : '') +
+    avatarHtml(u, 70, u.login === ME.login ? 'pickAvatar()' : '') +
     '<div>' +
     '<h2>' + esc(u.name) + vBadge(u) + '</h2>' +
     '<div class="muted">@' + esc(u.login) + '</div>' +
@@ -1151,7 +1168,7 @@ async function adminGroupAction(type, id, boxId) {
   } catch (err) { alert(err.message); }
 }
 
-// ---------- поиск ----------
+// ---------- поиск: люди + группы + каналы ----------
 $('search-input').addEventListener('input', e => {
   clearTimeout(searchTimer);
   const q = e.target.value.trim();
@@ -1165,7 +1182,9 @@ async function doSearch(q) {
   document.querySelectorAll('.view').forEach(v => v.classList.add('hidden'));
   $('view-search').classList.remove('hidden');
   document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
-  $('search-list').innerHTML = data.users.length
+
+  // Люди
+  $('search-people-box').innerHTML = data.users.length
     ? data.users.map(u =>
       '<div class="admin-row">' +
       '<div style="display:flex;gap:8px;align-items:center">' +
@@ -1175,6 +1194,18 @@ async function doSearch(q) {
       '</div></div>'
     ).join('')
     : '<div class="muted">Никого не найдено</div>';
+
+  // Группы
+  const grps = (data.groups || []).filter(g => g.type !== 'channel');
+  $('search-groups-box').innerHTML = grps.length
+    ? grps.map(renderGroupRow).join('')
+    : '<div class="muted">Групп не найдено</div>';
+
+  // Каналы
+  const chs = (data.groups || []).filter(g => g.type === 'channel');
+  $('search-channels-box').innerHTML = chs.length
+    ? chs.map(renderGroupRow).join('')
+    : '<div class="muted">Каналов не найдено</div>';
 }
 
 // ---------- утилиты ----------
@@ -1202,4 +1233,4 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 </body>
- </html> 
+</html>
