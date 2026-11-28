@@ -257,6 +257,21 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
+    // ---- переименование группы/канала ----
+    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
+      const g = findGroup(m[1]);
+      if (!g) return send(res, 404, { error: 'Не найдено' });
+      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может переименовывать' });
+      if (g.blocked) return send(res, 403, { error: 'Заблокирован(а) — сначала разблокируйте' });
+      const name = String(body.name || '').trim().slice(0, 40);
+      const description = String(body.description !== undefined ? body.description : g.description).trim().slice(0, 300);
+      if (name.length < 2) return send(res, 400, { error: 'Название минимум 2 символа' });
+      g.name = name;
+      g.description = description;
+      saveDb();
+      return send(res, 200, { group: groupView(g, me) });
+    }
+
     if (req.method === 'POST' && p === '/api/posts') {
       const text = String(body.text || '').trim().slice(0, 1000);
       const photo = String(body.photo || '');
