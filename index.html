@@ -12,6 +12,10 @@
   .link:hover { text-decoration: underline; }
   .muted { color: #8a8d91; }
 
+  /* ИСПРАВЛЕНИЕ: file-инпуты НЕ display:none, а "вне экрана" —
+     иначе на мобильных браузерах окно выбора файла не открывается */
+  .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
   #auth-screen { min-height: 100vh; background: linear-gradient(#3b5998, #2d4373); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
   .auth-logo { color: #fff; font-size: 42px; font-weight: bold; margin-bottom: 20px; letter-spacing: -1px; }
   .auth-card { background: #fff; border-radius: 6px; padding: 20px; width: 100%; max-width: 360px; box-shadow: 0 2px 10px rgba(0,0,0,.3); }
@@ -40,6 +44,7 @@
   .card { background: #fff; border: 1px solid #d3d6e0; border-radius: 4px; padding: 14px; margin-bottom: 14px; }
   .btn-blue { background: #4267b2; color: #fff; border: none; border-radius: 3px; padding: 8px 16px; font-weight: bold; cursor: pointer; font-size: 14px; font-family: inherit; }
   .btn-blue:hover { background: #365899; }
+  .btn-blue:disabled { background: #9db4d6; cursor: default; }
   .btn-gray { background: #f5f6f7; border: 1px solid #ccd0d5; color: #4b4f56; border-radius: 3px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
   .btn-del { background: #fdeef0; border: 1px solid #e8b4bb; color: #b02a37; border-radius: 3px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
 
@@ -51,7 +56,6 @@
   .avatar-clickable { cursor: pointer; position: relative; }
   .avatar-clickable::after { content: '✎'; position: absolute; right: -2px; bottom: -2px; background: #4267b2; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 2px solid #fff; }
   .avatar-center { display: flex; justify-content: center; margin-bottom: 10px; }
-  #avatar-input, #story-input, #group-avatar-input, #post-photo-input, #msg-photo-input, #gpost-photo-input { display: none; }
 
   #post-text { width: 100%; min-height: 70px; border: 1px solid #ccd0d5; border-radius: 4px; padding: 10px; font: inherit; resize: vertical; }
   .composer-row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
@@ -63,6 +67,12 @@
   .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.6)); }
   .story-item .s-body { position: relative; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .story-item .s-author { font-weight: bold; }
+  .g1 { background: linear-gradient(135deg,#f7971e,#ffd200); }
+  .g2 { background: linear-gradient(135deg,#56ab2f,#a8e063); }
+  .g3 { background: linear-gradient(135deg,#614385,#516395); }
+  .g4 { background: linear-gradient(135deg,#eb3349,#f45c43); }
+  .g5 { background: linear-gradient(135deg,#2193b0,#6dd5ed); }
+
   .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; margin-bottom: 10px; background: #000; }
 
   #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: #000; }
@@ -213,7 +223,7 @@
           <span class="spacer"></span>
           <button type="button" class="btn-blue" onclick="addPost()">Опубликовать</button>
         </div>
-        <input type="file" id="post-photo-input" accept="image/*">
+        <input type="file" id="post-photo-input" accept="image/*" class="file-hidden">
       </div>
       <div class="stories-row" id="stories-row"></div>
       <div id="feed-list"></div>
@@ -252,7 +262,7 @@
             <input id="chat-input" placeholder="Сообщение...">
             <button type="button" class="btn-blue" onclick="sendMessage()">➤</button>
           </div>
-          <input type="file" id="msg-photo-input" accept="image/*">
+          <input type="file" id="msg-photo-input" accept="image/*" class="file-hidden">
         </div>
       </div>
     </section>
@@ -263,7 +273,7 @@
       <div class="card">
         <h3 style="margin-bottom:10px">Аватар</h3>
         <div class="avatar-center"><span id="settings-avatar"></span></div>
-        <input type="file" id="avatar-input" accept="image/*">
+        <input type="file" id="avatar-input" accept="image/*" class="file-hidden">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button type="button" class="btn-blue" onclick="pickAvatar()">Загрузить фото</button>
           <button type="button" class="btn-gray" onclick="removeAvatar()">Убрать аватар</button>
@@ -319,7 +329,7 @@
     <h2 class="modal-title">Новая история</h2>
     <img id="story-preview" class="story-preview" alt="">
     <input id="story-caption" class="settings-input" placeholder="Название (можно оставить пустым)">
-    <button type="button" class="btn-blue" style="width:100%" onclick="publishStory()">Опубликовать историю</button>
+    <button type="button" id="story-publish-btn" class="btn-blue" style="width:100%" onclick="publishStory()">Опубликовать историю</button>
   </div>
 </div>
 
@@ -340,8 +350,9 @@
   </div>
 </div>
 
-<input type="file" id="story-input" accept="image/*" style="display:none">
-<input type="file" id="group-avatar-input" accept="image/*" style="display:none">
+<!-- ИСПРАВЛЕНИЕ: инпуты "вне экрана", а не display:none -->
+<input type="file" id="story-input" accept="image/*" class="file-hidden">
+<input type="file" id="group-avatar-input" accept="image/*" class="file-hidden">
 
 <script>
 const $ = id => document.getElementById(id);
@@ -379,8 +390,7 @@ async function api(path, opts = {}) {
 }
 
 // ============================================================
-// ГЛАВНОЕ ИСПРАВЛЕНИЕ: readImageFile больше никогда не роняет
-// выбор фото. Сначала пробуем сжать через createObjectURL,
+// Чтение фото: никогда не роняем выбор. Сначала пробуем сжать,
 // при любой ошибке отдаём исходный файл как data-ссылку.
 // ============================================================
 function readImageFile(file, maxSide, quality) {
@@ -392,7 +402,6 @@ function readImageFile(file, maxSide, quality) {
       const dataUrl = reader.result;
       if (typeof dataUrl !== 'string' || !dataUrl) { resolve(''); return; }
 
-      // Пробуем сжать. Любая ошибка — возвращаем исходник, без alert.
       try {
         const objUrl = URL.createObjectURL(file);
         const img = new Image();
@@ -461,7 +470,7 @@ async function uploadAvatar() {
   const input = $('avatar-input');
   if (!input.files || !input.files[0]) return;
   const dataUrl = await readImageFile(input.files[0], 256, 0.85);
-  if (!dataUrl) { input.value = ''; return; }
+  if (!dataUrl) { input.value = ''; alert('Не удалось прочитать фото, попробуйте другое'); return; }
   try {
     const data = await api('/api/avatar', { body: { avatar: dataUrl } });
     ME = data.user;
@@ -484,7 +493,7 @@ function renderSettingsAvatar() {
 function refreshHeader() { $('header-name').textContent = ME.name; }
 $('avatar-input').addEventListener('change', uploadAvatar);
 
-// ---------- истории ----------
+// ---------- истории (ИСПРАВЛЕНО: с сообщениями, если фото не прочиталось) ----------
 function pickStory() {
   const inp = $('story-input');
   inp.value = '';
@@ -493,22 +502,38 @@ function pickStory() {
 $('story-input').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  PENDING_STORY = await readImageFile(f, 1080, 0.85);
-  if (PENDING_STORY) {
-    $('story-preview').src = PENDING_STORY;
-    $('story-caption').value = '';
-    $('story-modal').classList.remove('hidden');
+  const dataUrl = await readImageFile(f, 1080, 0.85);
+  if (!dataUrl) {
+    alert('Не удалось прочитать фото. Попробуйте другое или сделайте снимок камерой.');
+    e.target.value = '';
+    return;
   }
+  PENDING_STORY = dataUrl;
+  $('story-preview').src = PENDING_STORY;
+  $('story-caption').value = '';
+  $('story-modal').classList.remove('hidden');
   e.target.value = '';
 });
 async function publishStory() {
-  if (!PENDING_STORY) return;
+  if (!PENDING_STORY) {
+    alert('Сначала выберите фото для истории');
+    return;
+  }
+  const btn = $('story-publish-btn');
+  btn.disabled = true;
+  btn.textContent = 'Публикую...';
   try {
     await api('/api/stories', { body: { photo: PENDING_STORY, text: $('story-caption').value.trim() } });
     PENDING_STORY = '';
     $('story-modal').classList.add('hidden');
+    btn.disabled = false;
+    btn.textContent = 'Опубликовать историю';
     loadFeed();
-  } catch (err) { alert(err.message); }
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = 'Опубликовать историю';
+    alert('История не опубликовалась: ' + err.message);
+  }
 }
 function cancelStory() {
   PENDING_STORY = '';
@@ -603,7 +628,7 @@ async function loadFeed() {
 
 function renderStories(stories) {
   $('stories-row').innerHTML = stories.map(s => {
-    const cls = 'story-item' + (s.photo ? '' : '');
+    const cls = 'story-item' + (s.photo ? '' : ' g' + (s.gradient || '1'));
     const bg = s.photo ? ' style="background-image:url(' + s.photo + ')"' : '';
     return '<div class="' + cls + '"' + bg + ' onclick="openStory(\'' + s.id + '\')">' +
       '<div class="s-shade"></div>' +
@@ -688,11 +713,15 @@ async function addPost() {
 $('post-photo-input').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  PENDING_POST_PHOTO = await readImageFile(f, 1080, 0.85);
-  if (PENDING_POST_PHOTO) {
-    $('post-photo-preview').src = PENDING_POST_PHOTO;
-    $('post-photo-preview').classList.remove('hidden');
+  const dataUrl = await readImageFile(f, 1080, 0.85);
+  if (!dataUrl) {
+    alert('Не удалось прочитать фото. Попробуйте другое.');
+    e.target.value = '';
+    return;
   }
+  PENDING_POST_PHOTO = dataUrl;
+  $('post-photo-preview').src = PENDING_POST_PHOTO;
+  $('post-photo-preview').classList.remove('hidden');
   e.target.value = '';
 });
 function clearPostPhoto() {
@@ -782,6 +811,8 @@ $('group-avatar-input').addEventListener('change', async e => {
       await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
       loadGroup();
     } catch (err) { alert(err.message); }
+  } else {
+    alert('Не удалось прочитать фото. Попробуйте другое.');
   }
   e.target.value = '';
 });
@@ -804,7 +835,7 @@ async function loadGroup() {
       '<span class="spacer"></span>' +
       '<button type="button" class="btn-blue" onclick="addGroupPost(\'' + g.id + '\')">Опубликовать</button>' +
       '</div>' +
-      '<input type="file" id="gpost-photo-input" accept="image/*">' +
+      '<input type="file" id="gpost-photo-input" accept="image/*" class="file-hidden">' +
       '</div>';
   } else if (g.joined) {
     composerHtml = '<div class="card muted">' + (isChannel ? 'Вы подписаны на канал. Публикуют только владелец и админ.' : 'Вы участник группы.') + '</div>';
@@ -832,10 +863,13 @@ async function loadGroup() {
   if (gp) gp.addEventListener('change', async e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
-    GROUP_POST_PHOTO = await readImageFile(f, 1080, 0.85);
-    if (GROUP_POST_PHOTO) {
+    const dataUrl = await readImageFile(f, 1080, 0.85);
+    if (dataUrl) {
+      GROUP_POST_PHOTO = dataUrl;
       $('gpost-photo-preview').src = GROUP_POST_PHOTO;
       $('gpost-photo-preview').classList.remove('hidden');
+    } else {
+      alert('Не удалось прочитать фото. Попробуйте другое.');
     }
     e.target.value = '';
   });
@@ -941,10 +975,13 @@ async function sendMessage() {
 $('msg-photo-input').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   if (!f) return;
-  PENDING_MSG_PHOTO = await readImageFile(f, 1080, 0.85);
-  if (PENDING_MSG_PHOTO) {
+  const dataUrl = await readImageFile(f, 1080, 0.85);
+  if (dataUrl) {
+    PENDING_MSG_PHOTO = dataUrl;
     $('msg-photo-preview').src = PENDING_MSG_PHOTO;
     $('msg-photo-preview').classList.remove('hidden');
+  } else {
+    alert('Не удалось прочитать фото. Попробуйте другое.');
   }
   e.target.value = '';
 });
