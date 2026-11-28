@@ -41,13 +41,14 @@ function ensureStartUsers(fresh) {
     let u = db.users.find(x => x.login.toLowerCase() === s.login.toLowerCase());
     if (!u) {
       u = { id: uid(), name: s.name, login: s.login, passHash: sha(s.password),
-            admin: s.admin, verified: s.verified, banned: false, bio: '', createdAt: Date.now() };
+            admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
       u.passHash = sha(s.password);      // пароль всегда восстановим
       delete u.pass;                     // убираем открытый текст из старых версий
       if (s.admin) u.admin = true;
       if (s.verified) u.verified = true; // галочка Тимофея неснимаема
+      if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
   if (fresh && db.posts.length === 0) {
@@ -56,37 +57,39 @@ function ensureStartUsers(fresh) {
       id: uid(), author: 'Tim',
       text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории и общаться в личных сообщениях.',
       time: now, likes: ['yulia'],
-      comments: [{ author: 'yulia', text: 'Отличная соцсеть!', time: now }]
+      comments: [{ id: uid(), author: 'yulia', text: 'Отличная соцсеть!', time: now }]
     });
   }
   saveDb();
 }
 
 function activeStories() { return db.stories.filter(s => Date.now() - s.time < DAY); }
-function pub(u) { return { name: u.name, login: u.login, verified: !!u.verified, admin: !!u.admin, bio: u.bio || '' }; }
+function pub(u) { return { name: u.name, login: u.login, verified: !!u.verified, admin: !!u.admin, bio: u.bio || '', avatar: u.avatar || '' }; }
 function findUser(login) {
   const l = String(login).toLowerCase();
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
 
 function postView(post, me) {
-  const author = findUser(post.author) || { name: post.author, login: post.author, verified: false };
+  const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
   return {
     id: post.id, text: post.text, time: post.time,
     likes: post.likes.length,
     likedByMe: post.likes.includes(me.login),
     canDelete: post.author === me.login || me.admin,
-    comments: post.comments.map(c => {
-      const a = findUser(c.author) || { name: c.author, login: c.author, verified: false };
-      return { author: pub(a), text: c.text, time: c.time };
+    comments: post.comments.map((c, i) => {
+      const a = findUser(c.author) || { name: c.author, login: c.author, verified: false, avatar: '' };
+      return { id: c.id || ('c' + i), author: pub(a), text: c.text, time: c.time,
+               canDelete: c.author === me.login || me.admin };
     }),
     author: pub(author)
   };
 }
 function storiesView(me) {
   return activeStories().map(s => {
-    const author = findUser(s.author) || { name: s.author, login: s.author, verified: false };
-    return { id: s.id, text: s.text, gradient: s.gradient, time: s.time, mine: s.author === me.login, author: pub(author) };
+    const author = findUser(s.author) || { name: s.author, login: s.author, verified: false, avatar: '' };
+    return { id: s.id, text: s.text, gradient: s.gradient, time: s.time,
+             canDelete: s.author === me.login || me.admin, author: pub(author) };
   });
 }
 
@@ -148,7 +151,7 @@ const server = http.createServer(async (req, res) => {
       if (!/^[A-Za-z0-9_]{3,20}$/.test(login)) return send(res, 400, { error: 'Логин: 3–20 символов, латиница, цифры и _' });
       if (password.length < 4) return send(res, 400, { error: 'Пароль минимум 4 символа' });
       if (findUser(login)) return send(res, 400, { error: 'Этот логин уже занят' });
-      const user = { id: uid(), name, login, passHash: sha(password), admin: false, verified: false, banned: false, bio: '', createdAt: Date.now() };
+      const user = { id: uid(), name, login, passHash: sha(password), admin: false, verified: false, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(user);
       const token = issueToken(user);
       saveDb();
@@ -177,6 +180,16 @@ const server = http.createServer(async (req, res) => {
 
     // ---- я ----
     if (req.method === 'GET' && p === '/api/me') return send(res, 200, { user: pub(me) });
+
+    // ---- аватар ----
+    if (req.method === 'POST' && p === '/api/avatar') {
+      const av = String(body.avatar || '');
+      if (av && (!av.startsWith('data:image/') || av.length > 300000))
+        return send(res, 400, { error: 'Слишком большое изображение (до ~200 КБ)' });
+      me.avatar = av;
+      saveDb();
+      return send(res, 200, { user: pub(me) });
+    }
 
     // ---- лента ----
     if (req.method === 'GET' && p === '/api/feed') {
@@ -208,11 +221,25 @@ const server = http.createServer(async (req, res) => {
       if (!post) return send(res, 404, { error: 'Пост не найден' });
       const text = String(body.text || '').trim().slice(0, 500);
       if (!text) return send(res, 400, { error: 'Пустой комментарий' });
-      post.comments.push({ author: me.login, text, time: Date.now() });
+      post.comments.push({ id: uid(), author: me.login, text, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
     }
 
+    // удаление комментария: свой или админом — любой
+    if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/comment\/([a-z0-9]+)$/))) {
+      const post = db.posts.find(x => x.id === m[1]);
+      if (!post) return send(res, 404, { error: 'Пост не найден' });
+      const idx = post.comments.findIndex((c, i) => (c.id || ('c' + i)) === m[2]);
+      if (idx === -1) return send(res, 404, { error: 'Комментарий не найден' });
+      if (post.comments[idx].author !== me.login && !me.admin)
+        return send(res, 403, { error: 'Можно удалять только свои комментарии' });
+      post.comments.splice(idx, 1);
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // удаление поста: свой или админом — любой
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)$/))) {
       const idx = db.posts.findIndex(x => x.id === m[1]);
       if (idx === -1) return send(res, 404, { error: 'Пост не найден' });
@@ -231,6 +258,17 @@ const server = http.createServer(async (req, res) => {
       if (!text) return send(res, 400, { error: 'История не может быть пустой' });
       db.stories = activeStories(); // выкинуть протухшие
       db.stories.push({ id: uid(), author: me.login, text, gradient, time: Date.now() });
+      saveDb();
+      return send(res, 200, { ok: true });
+    }
+
+    // удаление истории: своя или админом — любая
+    if (req.method === 'DELETE' && (m = p.match(/^\/api\/stories\/([a-z0-9]+)$/))) {
+      const idx = db.stories.findIndex(x => x.id === m[1]);
+      if (idx === -1) return send(res, 404, { error: 'История не найдена' });
+      if (db.stories[idx].author !== me.login && !me.admin)
+        return send(res, 403, { error: 'Можно удалять только свои истории' });
+      db.stories.splice(idx, 1);
       saveDb();
       return send(res, 200, { ok: true });
     }
@@ -286,7 +324,7 @@ const server = http.createServer(async (req, res) => {
       }
       const list = Object.values(dialogs).sort((a, b) => b.time - a.time).map(d => {
         const pi = findUser(d.partner);
-        return { ...d, partnerInfo: pi ? pub(pi) : { name: d.partner, login: d.partner, verified: false } };
+        return { ...d, partnerInfo: pi ? pub(pi) : { name: d.partner, login: d.partner, verified: false, avatar: '' } };
       });
       return send(res, 200, { dialogs: list });
     }
@@ -343,7 +381,10 @@ const server = http.createServer(async (req, res) => {
         db.posts = db.posts.filter(x => x.author !== target.login);
         db.stories = db.stories.filter(x => x.author !== target.login);
         db.messages = db.messages.filter(x => x.from !== target.login && x.to !== target.login);
-        for (const post of db.posts) post.likes = post.likes.filter(l => l !== target.login);
+        for (const post of db.posts) {
+          post.likes = post.likes.filter(l => l !== target.login);
+          post.comments = post.comments.filter(c => c.author !== target.login);
+        }
         saveDb();
         return send(res, 200, { ok: true });
       }
