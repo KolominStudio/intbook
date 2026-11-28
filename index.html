@@ -108,12 +108,14 @@
   .unread-badge { background: #4267b2; color: #fff; border-radius: 10px; font-size: 11px; padding: 1px 7px; margin-left: auto; flex-shrink: 0; }
   .chat-header { font-weight: bold; padding-bottom: 8px; border-bottom: 1px solid #e5e6ea; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
   #chat-list { height: 360px; overflow-y: auto; padding: 4px; }
-  .msg { max-width: 75%; padding: 8px 12px; border-radius: 12px; margin-bottom: 8px; word-break: break-word; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 12px; margin-bottom: 8px; word-break: break-word; position: relative; }
   .msg-them { background: #f0f2f5; }
   .msg-me { background: #4267b2; color: #fff; margin-left: auto; }
   .msg-photo { max-width: 240px; max-height: 240px; border-radius: 8px; display: block; margin-bottom: 4px; }
   .msg-audio { width: 230px; max-width: 100%; margin-bottom: 4px; }
   .msg-time { font-size: 11px; opacity: .8; margin-top: 3px; display: flex; align-items: center; gap: 3px; }
+  .msg-del { cursor: pointer; margin-left: 6px; opacity: .7; }
+  .msg-del:hover { opacity: 1; }
   .chat-input-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   .chat-input-row input { flex: 1; padding: 8px 10px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 14px; }
   .ico-btn { background: #f5f6f7; border: 1px solid #ccd0d5; border-radius: 50%; width: 38px; height: 38px; cursor: pointer; font-size: 16px; flex-shrink: 0; }
@@ -466,7 +468,6 @@ function pickAvatar() {
   inp.click();
 }
 
-// id канала зашивается в data-атрибут инпута, чтобы фото ушло именно в этот канал
 function pickGroupAvatar(groupId) {
   const inp = $('group-avatar-input');
   inp.value = '';
@@ -890,7 +891,6 @@ async function loadGroup() {
   });
 }
 
-// ---------- переименование группы/канала ----------
 async function renameGroup(id) {
   const data = await api('/api/group/' + id);
   const g = data.group;
@@ -967,16 +967,33 @@ async function loadChat() {
   const data = await api('/api/messages/' + encodeURIComponent(CHAT_WITH));
   const info = await api('/api/profile/' + encodeURIComponent(CHAT_WITH));
   $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge(info.user) + '</span>';
-  $('chat-list').innerHTML = data.messages.map(msg =>
-    '<div class="msg ' + (msg.fromMe ? 'msg-me' : 'msg-them') + '">' +
+  $('chat-list').innerHTML = data.messages.map(msg => renderMsg(msg)).join('') ||
+    '<div class="muted" style="text-align:center;padding:20px">Начните переписку</div>';
+  $('chat-list').scrollTop = $('chat-list').scrollHeight;
+  if (data.messages.length) loadDialogs();
+}
+
+// Рендер одного сообщения с кнопкой удаления (своё — у всех, любое — у Тимофея)
+function renderMsg(msg) {
+  const delBtn = msg.canDelete
+    ? '<span class="msg-del" onclick="deleteMsg(\'' + msg.id + '\')" title="Удалить сообщение">✕</span>'
+    : '';
+  return '<div class="msg ' + (msg.fromMe ? 'msg-me' : 'msg-them') + '">' +
     (msg.photo ? '<img class="msg-photo" src="' + msg.photo + '" alt="">' : '') +
     (msg.audio ? '<audio class="msg-audio" controls src="' + msg.audio + '"></audio>' : '') +
     esc(msg.text || '') +
-    '<div class="msg-time">' + fmtTime(msg.time) + (msg.fromMe ? readTicks(msg.read) : '') + '</div>' +
-    '</div>'
-  ).join('') || '<div class="muted" style="text-align:center;padding:20px">Начните переписку</div>';
-  $('chat-list').scrollTop = $('chat-list').scrollHeight;
-  if (data.messages.length) loadDialogs();
+    '<div class="msg-time">' + fmtTime(msg.time) + (msg.fromMe ? readTicks(msg.read) : '') + delBtn + '</div>' +
+    '</div>';
+}
+
+// Удаление личного сообщения: свой — только своё, Тимофей — любое у всех
+async function deleteMsg(id) {
+  if (!confirm('Удалить это сообщение?')) return;
+  try {
+    await api('/api/messages/' + id, { method: 'DELETE' });
+    loadChat();
+    loadDialogs();
+  } catch (err) { alert(err.message); }
 }
 
 function readTicks(read) {
