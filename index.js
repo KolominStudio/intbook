@@ -14,7 +14,6 @@ const DAY = 24 * 60 * 60 * 1000;
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const uid = () => crypto.randomBytes(8).toString('hex');
 
-// Галочка по умолчанию только у Тимофея
 const START_USERS = [
   { name: 'Тимофей', login: 'Tim',   password: 'Px+j812ba1', admin: true,  verified: true  },
   { name: 'Юлия',    login: 'yulia', password: '2014',       admin: false, verified: false },
@@ -23,7 +22,6 @@ const START_USERS = [
 
 let db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {} };
 
-// ---------- база данных ----------
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
@@ -44,10 +42,10 @@ function ensureStartUsers() {
             admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
-      u.passHash = sha(s.password);      // пароль всегда восстановим
+      u.passHash = sha(s.password);
       delete u.pass;
       if (s.admin) u.admin = true;
-      if (s.verified) u.verified = true; // Тимофей всегда с галочкой
+      if (s.verified) u.verified = true;
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
@@ -103,7 +101,6 @@ function groupView(g, me) {
            canManage: me ? (g.owner === me.login || me.admin) : false, time: g.createdAt };
 }
 
-// ---------- вспомогательное ----------
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
@@ -111,7 +108,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 6e6) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > 8e6) req.destroy(); });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -131,7 +128,6 @@ function checkMedia(dataUrl, prefix, maxLen) {
   return typeof dataUrl === 'string' && dataUrl.startsWith(prefix) && dataUrl.length <= maxLen;
 }
 
-// ---------- сервер ----------
 const server = http.createServer(async (req, res) => {
   try {
     const u = new URL(req.url, 'http://localhost');
@@ -155,7 +151,6 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const me = authUser(req);
 
-    // ---- регистрация ----
     if (req.method === 'POST' && p === '/api/register') {
       const name = String(body.name || '').trim().slice(0, 40);
       const login = String(body.login || '').trim();
@@ -172,7 +167,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { token, user: pub(user) });
     }
 
-    // ---- вход ----
     if (req.method === 'POST' && p === '/api/login') {
       const login = String(body.login || '').trim();
       const password = String(body.password || '');
@@ -194,7 +188,6 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && p === '/api/me') return send(res, 200, { user: pub(me) });
 
-    // ---- аватар ----
     if (req.method === 'POST' && p === '/api/avatar') {
       const av = String(body.avatar || '');
       if (av && (!av.startsWith('data:image/') || av.length > 300000))
@@ -204,13 +197,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: pub(me) });
     }
 
-    // ---- лента ----
     if (req.method === 'GET' && p === '/api/feed') {
       const posts = db.posts.filter(x => !x.groupId).sort((a, b) => b.time - a.time).map(x => postView(x, me));
       return send(res, 200, { posts, stories: storiesView(me) });
     }
 
-    // ---- группы и каналы ----
     if (req.method === 'GET' && p === '/api/groups') {
       const type = u.searchParams.get('type');
       const list = db.groups
@@ -266,12 +257,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // ---- посты ----
     if (req.method === 'POST' && p === '/api/posts') {
       const text = String(body.text || '').trim().slice(0, 1000);
       const photo = String(body.photo || '');
       if (!text && !photo) return send(res, 400, { error: 'Пост не может быть пустым' });
-      if (photo && !checkMedia(photo, 'data:image/', 700000))
+      if (photo && !checkMedia(photo, 'data:image/', 900000))
         return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
       let groupId = '';
       if (body.groupId) {
@@ -336,7 +326,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- истории ----
     if (req.method === 'GET' && p === '/api/stories') return send(res, 200, { stories: storiesView(me) });
 
     if (req.method === 'POST' && p === '/api/stories') {
@@ -344,7 +333,7 @@ const server = http.createServer(async (req, res) => {
       const text = String(body.text || '').trim().slice(0, 100);
       if (!photo || !photo.startsWith('data:image/'))
         return send(res, 400, { error: 'Прикрепите фото для истории' });
-      if (photo.length > 700000)
+      if (photo.length > 900000)
         return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
       db.stories = activeStories();
       db.stories.push({ id: uid(), author: me.login, photo, text, time: Date.now() });
@@ -362,7 +351,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- поиск ----
     if (req.method === 'GET' && p === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().toLowerCase();
       if (!q) return send(res, 200, { users: [] });
@@ -372,7 +360,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { users });
     }
 
-    // ---- профиль ----
     if (req.method === 'GET' && (m = p.match(/^\/api\/profile\/(.+)$/))) {
       const target = findUser(decodeURIComponent(m[1]));
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
@@ -388,7 +375,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { user: pub(me) });
     }
 
-    // ---- смена пароля ----
     if (req.method === 'POST' && p === '/api/password') {
       const oldP = String(body.oldPassword || '');
       const newP = String(body.newPassword || '');
@@ -402,7 +388,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- сообщения с отчётами о прочтении ----
     if (req.method === 'GET' && p === '/api/messages') {
       const dialogs = {};
       for (const msg of db.messages) {
@@ -448,7 +433,7 @@ const server = http.createServer(async (req, res) => {
       const target = findUser(to);
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
       if (!text && !photo && !audio) return send(res, 400, { error: 'Пустое сообщение' });
-      if (photo && !checkMedia(photo, 'data:image/', 700000))
+      if (photo && !checkMedia(photo, 'data:image/', 900000))
         return send(res, 400, { error: 'Фото слишком большое' });
       if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
         return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
@@ -457,7 +442,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- админка ----
     if (p.startsWith('/api/admin/')) {
       if (!me.admin) return send(res, 403, { error: 'Только для администратора' });
 
@@ -480,7 +464,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { banned: target.banned });
       }
 
-      // Галочку выдаёт ТОЛЬКО Тимофей
       if (req.method === 'POST' && p === '/api/admin/verify') {
         if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
@@ -506,7 +489,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { ok: true });
       }
 
-      // ---- действия над группами и каналами ----
       const gTarget = findGroup(String(body.id || ''));
 
       if (req.method === 'POST' && p === '/api/admin/group/block') {
@@ -516,7 +498,6 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { blocked: gTarget.blocked });
       }
 
-      // Галочку группе/каналу выдаёт ТОЛЬКО Тимофей
       if (req.method === 'POST' && p === '/api/admin/group/verify') {
         if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
         if (!gTarget) return send(res, 404, { error: 'Не найдено' });
