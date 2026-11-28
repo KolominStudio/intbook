@@ -42,7 +42,6 @@
   .btn-blue:hover { background: #365899; }
   .btn-gray { background: #f5f6f7; border: 1px solid #ccd0d5; color: #4b4f56; border-radius: 3px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
   .btn-del { background: #fdeef0; border: 1px solid #e8b4bb; color: #b02a37; border-radius: 3px; padding: 8px 12px; cursor: pointer; font-size: 13px; }
-  .btn-rec { background: #b02a37; color: #fff; border: none; border-radius: 20px; padding: 8px 14px; cursor: pointer; font-size: 13px; font-family: inherit; }
 
   .avatar { color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-weight: bold; flex-shrink: 0; overflow: hidden; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
@@ -96,7 +95,6 @@
   .comment-input-row { display: flex; gap: 6px; margin-top: 8px; }
   .comment-input-row input { flex: 1; padding: 7px 10px; border: 1px solid #ccd0d5; border-radius: 3px; font-family: inherit; font-size: 13px; }
 
-  /* галочка: SVG, синий зашит в картинке, кликабельная везде */
   .vcheck { margin-left: 4px; vertical-align: middle; cursor: pointer; }
 
   .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.7); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -395,7 +393,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ---------- СИНАЯ КЛИКАБЕЛЬНАЯ ГАЛОЧКА (SVG, цвет зашит в картинку) ----------
+// ---------- ГАЛОЧКА: SVG, синий зашит в картинку, кликабельная ----------
 function checkSvg(size) {
   return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
          ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
@@ -403,7 +401,10 @@ function checkSvg(size) {
          '<path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.6" fill="none" ' +
          'stroke-linecap="round" stroke-linejoin="round"/></svg>';
 }
-function vBadge() { return checkSvg(15); }
+// ИСПРАВЛЕНО: галочка рисуется ТОЛЬКО если verified === true
+function vBadge(u) {
+  return u && u.verified ? checkSvg(15) : '';
+}
 
 // ---------- изображения ----------
 function readImageFile(file, maxSide, quality) {
@@ -501,7 +502,7 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// ---------- окно верификации (открывается кликом по галочке) ----------
+// ---------- окно верификации ----------
 function openVerifyModal(e) {
   if (e) e.stopPropagation();
   $('verify-modal').classList.remove('hidden');
@@ -635,7 +636,7 @@ function renderPost(p) {
     <div class="post-head">
       ${avatarHtml(p.author, 40)}
       <div>
-        <div><span class="link" onclick="openProfile('${esc(p.author.login)}')">${esc(p.author.name)}</span>${vBadge()}</div>
+        <div><span class="link" onclick="openProfile('${esc(p.author.login)}')">${esc(p.author.name)}</span>${vBadge(p.author)}</div>
         <div class="post-time">${fmtTime(p.time)}</div>
       </div>
       ${p.canDelete ? `<span class="post-del" onclick="deletePost('${p.id}')" title="Удалить пост">&times;</span>` : ''}
@@ -651,7 +652,7 @@ function renderPost(p) {
         <div class="comment">
           ${avatarHtml(c.author, 24)}
           <div class="c-body">
-            <span class="link" onclick="openProfile('${esc(c.author.login)}')">${esc(c.author.name)}</span>${vBadge()}:
+            <span class="link" onclick="openProfile('${esc(c.author.login)}')">${esc(c.author.name)}</span>${vBadge(c.author)}:
             ${esc(c.text)}
             <span class="muted" style="font-size:11px"> · ${fmtTime(c.time)}</span>
           </div>
@@ -740,7 +741,7 @@ async function loadGroups() {
       <div class="group-row">
         ${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40)}
         <div class="group-info">
-          <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge()}
+          <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge(g)}
           <span class="tag-type">${g.type === 'channel' ? 'Канал' : 'Группа'}</span>
           <div class="group-desc">${esc(g.description)}</div>
           <div class="group-desc">${g.type === 'channel' ? 'Подписчиков' : 'Участников'}: ${g.members}</div>
@@ -785,8 +786,8 @@ async function loadGroup() {
     <div class="card group-head">
       <span id="group-avatar">${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, g.canManage && !g.blocked)}</span>
       <div>
-        <h2>${esc(g.name)}${vBadge()}${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}</h2>
-        <div class="member-count">${isChannel ? 'Подписчиков' : 'Участников'}: ${g.members} · Владелец: <span class="link" onclick="openProfile('${esc(data.ownerInfo.login)}')">${esc(data.ownerInfo.name)}</span></div>
+        <h2>${esc(g.name)}${vBadge(g)}${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}</h2>
+        <div class="member-count">${isChannel ? 'Подписчиков' : 'Участников'}: ${g.members} · Владелец: <span class="link" onclick="openProfile('${esc(data.ownerInfo.login)}')">${esc(data.ownerInfo.name)}</span>${vBadge(data.ownerInfo)}</div>
         <div class="profile-bio">${esc(g.description) || '<i>Без описания</i>'}</div>
         ${!g.blocked ? `<div style="margin-top:10px"><button class="btn-blue" onclick="toggleJoin('${g.id}')">${g.joined ? (isChannel ? 'Отписаться' : 'Выйти из группы') : (isChannel ? 'Подписаться' : 'Вступить в группу')}</button></div>` : ''}
       </div>
@@ -849,8 +850,8 @@ async function loadDialogs() {
       <div class="dialog-row ${d.partner === CHAT_WITH ? 'active' : ''}" onclick="openChat('${esc(d.partner)}')">
         ${avatarHtml(d.partnerInfo, 24)}
         <div style="flex:1;min-width:0">
-          <div>${esc(d.partnerInfo.name)}</div>
-          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || (d.fromMe && !d.text ? '🖼 Фото' : ''))} · ${fmtTime(d.time)}</div>
+          <div>${esc(d.partnerInfo.name)}${vBadge(d.partnerInfo)}</div>
+          <div class="d-text">${d.fromMe ? 'Вы: ' : ''}${esc(d.text || '📷 Фото')} · ${fmtTime(d.time)}</div>
         </div>
         ${d.unread ? `<span class="unread-badge">${d.unread}</span>` : ''}
       </div>`).join('')
@@ -871,7 +872,7 @@ async function loadChat() {
   if (!CHAT_WITH) return;
   const data = await api('/api/messages/' + encodeURIComponent(CHAT_WITH));
   const info = await api('/api/profile/' + encodeURIComponent(CHAT_WITH));
-  $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge() + '</span>';
+  $('chat-partner').innerHTML = avatarHtml(info.user, 24) + '<span>' + esc(info.user.name) + vBadge(info.user) + '</span>';
   $('chat-list').innerHTML = data.messages.map(msg => `
     <div class="msg ${msg.fromMe ? 'msg-me' : 'msg-them'}">
       ${msg.photo ? `<img class="msg-photo" src="${msg.photo}" alt="">` : ''}
@@ -883,7 +884,6 @@ async function loadChat() {
   if (data.messages.length) loadDialogs();
 }
 
-// отчёт о прочтении: одна галочка — доставлено, две — прочитано
 function readTicks(read) {
   const blue = 'fill="#1877f2" stroke="#1877f2"';
   if (read) {
@@ -966,7 +966,7 @@ async function loadProfile(login) {
     <div class="card profile-head">
       ${avatarHtml(u, 70, u.login === ME.login)}
       <div>
-        <h2>${esc(u.name)}${vBadge()}</h2>
+        <h2>${esc(u.name)}${vBadge(u)}</h2>
         <div class="muted">@${esc(u.login)}</div>
         <div class="profile-bio">${esc(u.bio) || '<i>Био пока пусто</i>'}</div>
         ${data.banned ? '<div class="tag-banned" style="margin-top:6px;display:inline-block">Аккаунт заблокирован</div>' : ''}
@@ -1029,7 +1029,7 @@ async function loadAdmin() {
       <div style="display:flex;gap:8px;align-items:center">
         ${avatarHtml(u, 24)}
         <div>
-          <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge()}
+          <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge(u)}
           <span class="muted">@${esc(u.login)}</span>
           ${u.banned ? '<span class="tag-banned">забанен</span>' : ''}
           ${u.admin ? '<span class="tag-admin">админ</span>' : ''}
@@ -1051,7 +1051,7 @@ async function loadAdminEntities(kind, boxId) {
         <div style="display:flex;gap:8px;align-items:center">
           ${avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 24)}
           <div>
-            <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge()}
+            <span class="link" onclick="openGroup('${g.id}')">${esc(g.name)}</span>${vBadge(g)}
             <span class="muted">владелец: @${esc(g.owner)}</span>
             ${g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : ''}
           </div>
@@ -1101,7 +1101,7 @@ async function doSearch(q) {
           <div style="display:flex;gap:8px;align-items:center">
             ${avatarHtml(u, 24)}
             <div>
-              <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge()}
+              <span class="link" onclick="openProfile('${esc(u.login)}')">${esc(u.name)}</span>${vBadge(u)}
               <span class="muted">@${esc(u.login)}</span>
             </div>
           </div>
