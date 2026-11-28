@@ -12,8 +12,7 @@
   .link:hover { text-decoration: underline; }
   .muted { color: #8a8d91; }
 
-  /* ИСПРАВЛЕНИЕ: file-инпуты НЕ display:none, а "вне экрана" —
-     иначе на мобильных браузерах окно выбора файла не открывается */
+  /* file-инпуты "вне экрана", не display:none — иначе на мобильных не открывается выбор файла */
   .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
   #auth-screen { min-height: 100vh; background: linear-gradient(#3b5998, #2d4373); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
@@ -67,12 +66,6 @@
   .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.6)); }
   .story-item .s-body { position: relative; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
   .story-item .s-author { font-weight: bold; }
-  .g1 { background: linear-gradient(135deg,#f7971e,#ffd200); }
-  .g2 { background: linear-gradient(135deg,#56ab2f,#a8e063); }
-  .g3 { background: linear-gradient(135deg,#614385,#516395); }
-  .g4 { background: linear-gradient(135deg,#eb3349,#f45c43); }
-  .g5 { background: linear-gradient(135deg,#2193b0,#6dd5ed); }
-
   .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 6px; margin-bottom: 10px; background: #000; }
 
   #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: #000; }
@@ -271,7 +264,7 @@
 
     <section id="view-settings" class="view hidden">
       <div class="card">
-        <h3 style="margin-bottom:10px">Аватар</h3>
+        <h3 style="margin-bottom:10px">Аватар профиля</h3>
         <div class="avatar-center"><span id="settings-avatar"></span></div>
         <input type="file" id="avatar-input" accept="image/*" class="file-hidden">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -350,7 +343,6 @@
   </div>
 </div>
 
-<!-- ИСПРАВЛЕНИЕ: инпуты "вне экрана", а не display:none -->
 <input type="file" id="story-input" accept="image/*" class="file-hidden">
 <input type="file" id="group-avatar-input" accept="image/*" class="file-hidden">
 
@@ -448,11 +440,14 @@ function vBadge(u) {
 }
 
 // ---------- аватары ----------
-function avatarHtml(user, size, clickable) {
+// ИСПРАВЛЕНО: avatarHtml теперь принимает имя функции клика.
+// Для профиля — pickAvatar (меняет аватар пользователя),
+// для группы/канала — pickGroupAvatar (меняет аватар группы).
+function avatarHtml(user, size, clickFn) {
   const cls = 'avatar av-' + size;
   const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
   const bg = user.avatar ? '' : ' style="background:' + avColor(user.login) + '"';
-  const click = clickable ? ' avatar-clickable" onclick="pickAvatar()" title="Сменить аватар' : '';
+  const click = clickFn ? ' avatar-clickable" onclick="' + clickFn + '()" title="Сменить аватар' : '';
   return '<span class="' + cls + click + '"' + bg + '>' + inner + '</span>';
 }
 function avColor(login) {
@@ -460,12 +455,21 @@ function avColor(login) {
   for (const ch of String(login)) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return 'hsl(' + h + ',45%,55%)';
 }
+
+// Клики по аватарам
 function pickAvatar() {
   const inp = $('avatar-input');
   inp.value = '';
   inp.click();
 }
+function pickGroupAvatar() {
+  if (!CURRENT_GROUP) { alert('Сначала откройте группу или канал'); return; }
+  const inp = $('group-avatar-input');
+  inp.value = '';
+  inp.click();
+}
 
+// Загрузка аватара ПРОФИЛЯ
 async function uploadAvatar() {
   const input = $('avatar-input');
   if (!input.files || !input.files[0]) return;
@@ -488,12 +492,28 @@ async function removeAvatar() {
   } catch (err) { alert(err.message); }
 }
 function renderSettingsAvatar() {
-  $('settings-avatar').outerHTML = avatarHtml(ME, 70, true).replace('<span', '<span id="settings-avatar"');
+  $('settings-avatar').outerHTML = avatarHtml(ME, 70, 'pickAvatar').replace('<span', '<span id="settings-avatar"');
 }
 function refreshHeader() { $('header-name').textContent = ME.name; }
+
+// ИСПРАВЛЕНО: этот обработчик работает ТОЛЬКО с аватаром профиля
 $('avatar-input').addEventListener('change', uploadAvatar);
 
-// ---------- истории (ИСПРАВЛЕНО: с сообщениями, если фото не прочиталось) ----------
+// ИСПРАВЛЕНО: этот обработчик работает ТОЛЬКО с аватаром группы/канала
+$('group-avatar-input').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  if (!CURRENT_GROUP) { alert('Сначала откройте группу или канал'); e.target.value = ''; return; }
+  const dataUrl = await readImageFile(f, 256, 0.85);
+  if (!dataUrl) { e.target.value = ''; alert('Не удалось прочитать фото, попробуйте другое'); return; }
+  try {
+    await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
+    loadGroup();
+  } catch (err) { alert(err.message); }
+  e.target.value = '';
+});
+
+// ---------- истории ----------
 function pickStory() {
   const inp = $('story-input');
   inp.value = '';
@@ -802,21 +822,6 @@ function openGroup(id) {
   showView('group');
 }
 
-$('group-avatar-input').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
-  if (!f || !CURRENT_GROUP) return;
-  const dataUrl = await readImageFile(f, 256, 0.85);
-  if (dataUrl) {
-    try {
-      await api('/api/group/' + CURRENT_GROUP + '/avatar', { body: { avatar: dataUrl } });
-      loadGroup();
-    } catch (err) { alert(err.message); }
-  } else {
-    alert('Не удалось прочитать фото. Попробуйте другое.');
-  }
-  e.target.value = '';
-});
-
 async function loadGroup() {
   if (!CURRENT_GROUP) return;
   const data = await api('/api/group/' + CURRENT_GROUP);
@@ -845,7 +850,8 @@ async function loadGroup() {
 
   $('group-box').innerHTML =
     '<div class="card group-head">' +
-    '<span id="group-avatar">' + avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, g.canManage && !g.blocked) + '</span>' +
+    // ИСПРАВЛЕНО: клик по аватару группы вызывает pickGroupAvatar, а не pickAvatar
+    '<span id="group-avatar">' + avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 70, (g.canManage && !g.blocked) ? 'pickGroupAvatar' : '') + '</span>' +
     '<div>' +
     '<h2>' + esc(g.name) + vBadge(g) + (g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : '') + '</h2>' +
     '<div class="member-count">' + (isChannel ? 'Подписчиков' : 'Участников') + ': ' + g.members +
@@ -1033,7 +1039,7 @@ async function loadProfile(login) {
   const u = data.user;
   $('profile-box').innerHTML =
     '<div class="card profile-head">' +
-    avatarHtml(u, 70, u.login === ME.login) +
+    avatarHtml(u, 70, u.login === ME.login ? 'pickAvatar' : '') +
     '<div>' +
     '<h2>' + esc(u.name) + vBadge(u) + '</h2>' +
     '<div class="muted">@' + esc(u.login) + '</div>' +
@@ -1196,4 +1202,4 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 </body>
-</html> 
+ </html> 
