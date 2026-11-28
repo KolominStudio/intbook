@@ -14,6 +14,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const uid = () => crypto.randomBytes(8).toString('hex');
 
+// Галочка по умолчанию только у Тимофея
 const START_USERS = [
   { name: 'Тимофей', login: 'Tim',   password: 'Px+j812ba1', admin: true,  verified: true  },
   { name: 'Юлия',    login: 'yulia', password: '2014',       admin: false, verified: false },
@@ -43,10 +44,10 @@ function ensureStartUsers(fresh) {
             admin: s.admin, verified: s.verified, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(u);
     } else {
-      u.passHash = sha(s.password);
+      u.passHash = sha(s.password);      // пароль всегда восстановим
       delete u.pass;
       if (s.admin) u.admin = true;
-      if (s.verified) u.verified = true;
+      if (s.verified) u.verified = true; // Тимофей всегда с галочкой
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
@@ -163,7 +164,8 @@ const server = http.createServer(async (req, res) => {
       if (!/^[A-Za-z0-9_]{3,20}$/.test(login)) return send(res, 400, { error: 'Логин: 3–20 символов, латиница, цифры и _' });
       if (password.length < 4) return send(res, 400, { error: 'Пароль минимум 4 символа' });
       if (findUser(login)) return send(res, 400, { error: 'Этот логин уже занят' });
-      const user = { id: uid(), name, login, passHash: sha(password), admin: false, verified: false, banned: false, bio: '', avatar: '', createdAt: Date.now() };
+      const user = { id: uid(), name, login, passHash: sha(password),
+                     admin: false, verified: false, banned: false, bio: '', avatar: '', createdAt: Date.now() };
       db.users.push(user);
       const token = issueToken(user);
       saveDb();
@@ -230,9 +232,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
+    let m;
     if (req.method === 'GET' && (m = p.match(/^\/api\/group\/([a-z0-9]+)$/))) {
       const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Группа не найдена' });
+      if (!g) return send(res, 404, { error: 'Не найдено' });
       const posts = db.posts.filter(x => x.groupId === g.id)
         .sort((a, b) => b.time - a.time).map(x => postView(x, me));
       const owner = findUser(g.owner);
@@ -251,7 +254,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { joined: i === -1, members: g.members.length });
     }
 
-    // аватар группы или канала (владелец или админ)
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/avatar$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -478,7 +480,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { banned: target.banned });
       }
 
+      // Галочку выдаёт ТОЛЬКО Тимофей
       if (req.method === 'POST' && p === '/api/admin/verify') {
+        if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         target.verified = !target.verified;
         saveDb();
@@ -512,7 +516,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { blocked: gTarget.blocked });
       }
 
+      // Галочку группе/каналу выдаёт ТОЛЬКО Тимофей
       if (req.method === 'POST' && p === '/api/admin/group/verify') {
+        if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
         if (!gTarget) return send(res, 404, { error: 'Не найдено' });
         gTarget.verified = !gTarget.verified;
         saveDb();
