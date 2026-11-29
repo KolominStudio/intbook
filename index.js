@@ -61,6 +61,13 @@ function ensureStartUsers() {
   saveDb();
 }
 
+// БАН: аннулировать все токены заблокированного пользователя
+function revokeTokensOf(login) {
+  for (const t of Object.keys(db.tokens)) {
+    if (db.tokens[t] === login) delete db.tokens[t];
+  }
+}
+
 function activeStories() { return db.stories.filter(s => Date.now() - s.time < DAY); }
 function pub(u) { return { name: u.name, login: u.login, verified: !!u.verified, admin: !!u.admin, bio: u.bio || '', avatar: u.avatar || '' }; }
 function findUser(login) {
@@ -154,6 +161,14 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const me = authUser(req);
 
+    // БАН: заблокированному пользователю запрещены ВСЕ действия,
+    // его токен аннулируется, фронт получит флаг banned и покажет окно бана
+    if (me && me.banned && !isSuperAdmin(me)) {
+      revokeTokensOf(me.login);
+      saveDb();
+      return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
+    }
+
     if (req.method === 'POST' && p === '/api/register') {
       const name = String(body.name || '').trim().slice(0, 40);
       const login = String(body.login || '').trim();
@@ -175,7 +190,9 @@ const server = http.createServer(async (req, res) => {
       const password = String(body.password || '');
       const user = findUser(login);
       if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
-      if (user.banned) return send(res, 403, { error: 'Аккаунт заблокирован администратором' });
+      // БАН: при входе забаненным — сразу окно бана (фронт видит флаг banned)
+      if (user.banned && !isSuperAdmin(user))
+        return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
       if (typeof user.pass === 'string' && user.pass) {
         if (user.pass === password) { user.passHash = sha(password); delete user.pass; }
         else return send(res, 401, { error: 'Неверный логин или пароль' });
@@ -495,10 +512,12 @@ const server = http.createServer(async (req, res) => {
 
       const target = findUser(String(body.login || ''));
 
+      // БАН: при разбане/бане сбрасываем токены — забаненный вылетает сразу
       if (req.method === 'POST' && p === '/api/admin/ban') {
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
         target.banned = !target.banned;
+        if (target.banned) revokeTokensOf(target.login);
         saveDb();
         return send(res, 200, { banned: target.banned });
       }
@@ -514,6 +533,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && p === '/api/admin/delete') {
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         if (target.login === me.login) return send(res, 400, { error: 'Нельзя удалить самого себя' });
+        revokeTokensOf(target.login);
         db.users = db.users.filter(x => x.login !== target.login);
         db.posts = db.posts.filter(x => x.author !== target.login);
         db.stories = db.stories.filter(x => x.author !== target.login);
