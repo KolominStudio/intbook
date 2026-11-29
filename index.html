@@ -101,6 +101,12 @@
   .close-modal { position: absolute; top: 10px; right: 16px; color: #888; font-size: 24px; cursor: pointer; }
   .close-modal:hover { color: #fff; }
 
+  /* БАН: окно блокировки — красный крестик в круге */
+  #ban-modal .modal-window { border-color: #b02a37; }
+  .ban-icon { width: 70px; height: 70px; border-radius: 50%; background: #b02a37; color: #fff;
+              display: flex; align-items: center; justify-content: center;
+              font-size: 38px; font-weight: bold; margin: 0 auto 18px; }
+
   .messages-wrap { display: grid; grid-template-columns: 280px 1fr; gap: 14px; align-items: start; }
   .dialog-row { padding: 10px 8px; border-bottom: 1px solid #f0f2f5; cursor: pointer; border-radius: 4px; display: flex; gap: 8px; align-items: center; }
   .dialog-row:hover, .dialog-row.active { background: #f0f2f5; }
@@ -352,6 +358,16 @@
   </div>
 </div>
 
+<!-- БАН: окно блокировки, показывается забаненному пользователю -->
+<div id="ban-modal" class="modal-overlay hidden">
+  <div class="modal-window">
+    <div class="ban-icon">✕</div>
+    <h2 class="modal-title">Аккаунт заблокирован</h2>
+    <p class="modal-text">Ваш аккаунт заблокирован администратором Интбука. Вы больше не можете пользоваться соцсетью.</p>
+    <button type="button" class="btn-blue" style="width:100%;margin-top:16px" onclick="closeBanModal()">Понятно</button>
+  </div>
+</div>
+
 <input type="file" id="story-input" accept="image/*" class="file-hidden">
 <input type="file" id="group-avatar-input" accept="image/*" class="file-hidden">
 
@@ -378,6 +394,7 @@ function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+// БАН: если сервер ответил banned:true — показываем окно бана и выкидываем
 async function api(path, opts = {}) {
   const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
                  headers: { 'x-token': TOKEN } };
@@ -385,6 +402,11 @@ async function api(path, opts = {}) {
   const res = await fetch(path, init);
   let data = {};
   try { data = await res.json(); } catch (e) {}
+  // БАН: перехват блокировки раньше любых других проверок
+  if (res.status === 403 && data.banned) {
+    showBanScreen();
+    throw new Error(data.error || 'Аккаунт заблокирован администратором');
+  }
   if (res.status === 401 && TOKEN) { showAuth(); throw new Error('Сессия истекла'); }
   if (!res.ok) throw new Error(data.error || 'Ошибка');
   return data;
@@ -573,6 +595,18 @@ function openVerifyModal(e) {
 }
 function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
+// ---------- БАН: окно блокировки ----------
+// Выкидывает пользователя на экран входа и показывает красное окно бана
+function showBanScreen() {
+  TOKEN = '';
+  ME = null;
+  localStorage.removeItem('intbook_token');
+  $('app').classList.add('hidden');
+  $('auth-screen').classList.remove('hidden');
+  $('ban-modal').classList.remove('hidden');
+}
+function closeBanModal() { $('ban-modal').classList.add('hidden'); }
+
 // ---------- авторизация ----------
 function switchAuthTab(tab) {
   $('tab-login').classList.toggle('active', tab === 'login');
@@ -587,7 +621,10 @@ $('form-login').addEventListener('submit', async e => {
   try {
     const data = await api('/api/login', { body: { login: $('li-login').value, password: $('li-pass').value } });
     finishAuth(data);
-  } catch (err) { $('li-error').textContent = err.message; }
+  } catch (err) {
+    // api() при бан-ответе сам показал окно бана; сюда попадает только обычная ошибка
+    $('li-error').textContent = err.message;
+  }
 });
 $('form-register').addEventListener('submit', async e => {
   e.preventDefault();
@@ -617,6 +654,7 @@ function finishAuth(data) {
 
 function showAuth() {
   TOKEN = '';
+  ME = null;
   localStorage.removeItem('intbook_token');
   $('app').classList.add('hidden');
   $('auth-screen').classList.remove('hidden');
@@ -1257,6 +1295,13 @@ window.addEventListener('DOMContentLoaded', async () => {
     showAuth();
   }
 });
+
+// БАН: фоновая проверка каждые 10 секунд — забаненный вылетает сразу,
+// даже если просто сидит и ничего не нажимает
+setInterval(async () => {
+  if (!TOKEN) return;
+  try { await api('/api/me'); } catch (e) { /* окно бана уже показано внутри api() */ }
+}, 10000);
 </script>
 </body>
 </html>
