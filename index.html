@@ -86,7 +86,6 @@
   .btn-gray { background: #f0f1f7; border: none; color: var(--text); border-radius: 99px; padding: 10px 18px; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; transition: .18s; }
   .btn-gray:hover { background: #e5e7f2; }
   .btn-del { background: #feecec; color: var(--danger); border: none; border-radius: 99px; padding: 10px 18px; cursor: pointer; font-size: 13px; font-weight: 700; font-family: inherit; }
-  .btn-del:hover { background: #fddddd; }
   h2, h3 { letter-spacing: -.4px; }
 
   .avatar { color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; flex-shrink: 0; overflow: hidden; }
@@ -202,7 +201,7 @@
   .tag-owner { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; background: #fef3c7; color: #b45309; font-weight: 700; }
   .tag-adm { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; background: #dcfce7; color: #15803d; font-weight: 700; }
   .profile-head { display: flex; gap: 18px; align-items: center; }
-  .profile-bio { margin-top: 6px; color: var(--text); }
+  .profile-bio { margin-top: 6px; }
   .member-row { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #f6f7fb; flex-wrap: wrap; }
   .member-row:last-child { border-bottom: none; }
 
@@ -494,7 +493,6 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// Фото: сжатие с фолбэком на исходник
 function readImageFile(file, maxSide, quality) {
   return new Promise(resolve => {
     if (!file) { resolve(''); return; }
@@ -530,7 +528,6 @@ function readImageFile(file, maxSide, quality) {
   });
 }
 
-// ВИДЕО: читаем файл как data-URL, проверяем лимит 300 МБ
 function readVideoFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) { resolve(null); return; }
@@ -552,7 +549,6 @@ function readVideoFile(file) {
   });
 }
 
-// ГАЛОЧКА: синий медальон с белой галочкой
 function checkSvg(size) {
   return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
          ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
@@ -564,7 +560,6 @@ function vBadge(u) {
   return u && u.verified ? checkSvg(15) : '';
 }
 
-// аватары
 function avatarHtml(user, size, clickCall) {
   const cls = 'avatar av-' + size;
   const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
@@ -634,7 +629,6 @@ $('group-avatar-input').addEventListener('change', async e => {
   input.value = '';
 });
 
-// истории
 function pickStory() {
   const inp = $('story-input');
   inp.value = '';
@@ -678,14 +672,12 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// окно верификации
 function openVerifyModal(e) {
   if (e) e.stopPropagation();
   $('verify-modal').classList.remove('hidden');
 }
 function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
-// БАН
 function showBanScreen() {
   TOKEN = '';
   ME = null;
@@ -696,7 +688,6 @@ function showBanScreen() {
 }
 function closeBanModal() { $('ban-modal').classList.add('hidden'); }
 
-// авторизация
 function switchAuthTab(tab) {
   $('tab-login').classList.toggle('active', tab === 'login');
   $('tab-register').classList.toggle('active', tab === 'register');
@@ -705,20 +696,36 @@ function switchAuthTab(tab) {
   $('li-error').textContent = '';
   $('rg-error').textContent = '';
 }
-$('form-login').addEventListener('submit', async e => {
+
+$('form-login').addEventListener('submit', e => {
   e.preventDefault();
+  doLogin();
+});
+async function doLogin() {
+  const errBox = $('li-error');
+  errBox.textContent = '';
   try {
     const data = await api('/api/login', { body: { login: $('li-login').value, password: $('li-pass').value } });
     finishAuth(data);
-  } catch (err) { $('li-error').textContent = err.message; }
-});
-$('form-register').addEventListener('submit', async e => {
+  } catch (err) {
+    errBox.textContent = err.message;
+  }
+}
+
+$('form-register').addEventListener('submit', e => {
   e.preventDefault();
+  doRegister();
+});
+async function doRegister() {
+  const errBox = $('rg-error');
+  errBox.textContent = '';
   try {
     const data = await api('/api/register', { body: { name: $('rg-name').value, login: $('rg-login').value, password: $('rg-pass').value } });
     finishAuth(data);
-  } catch (err) { $('rg-error').textContent = err.message; }
-});
+  } catch (err) {
+    errBox.textContent = err.message;
+  }
+}
 
 function finishAuth(data) {
   TOKEN = data.token;
@@ -768,7 +775,6 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
-// лента
 async function loadFeed() {
   const data = await api('/api/feed');
   LAST_FEED = data.stories;
@@ -815,7 +821,6 @@ async function deleteCurrentStory(e) {
   loadFeed();
 }
 
-// посты
 function renderPost(p) {
   const commentsHtml = p.comments.map(c =>
     '<div class="comment">' + avatarHtml(c.author, 24) +
@@ -943,7 +948,6 @@ function toggleComments(id) {
   box.style.display = box.style.display === 'none' ? '' : 'none';
 }
 
-// группы и каналы
 function renderGroupRow(g) {
   return '<div class="group-row">' +
     avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40) +
@@ -1158,7 +1162,6 @@ async function addGroupPost(id) {
   } catch (err) { alert(err.message); }
 }
 
-// сообщения
 async function loadDialogs() {
   const data = await api('/api/messages');
   $('dialogs-list').innerHTML = data.dialogs.length
@@ -1288,7 +1291,6 @@ $('msg-video-input').addEventListener('change', async e => {
 function clearMsgPhoto() { PENDING_MSG_PHOTO = ''; renderMsgMediaZone(); }
 function clearMsgVideo() { PENDING_MSG_VIDEO = null; renderMsgMediaZone(); }
 
-// голосовые
 async function toggleRecording() {
   if (RECORDER) { RECORDER.stop(); return; }
   if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
@@ -1324,7 +1326,6 @@ async function toggleRecording() {
 $('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
 setInterval(() => { if (currentView === 'messages' && CHAT_WITH) loadChat(); }, 5000);
 
-// профиль
 function openProfile(login) {
   PROFILE_LOGIN = login;
   showView('profile');
@@ -1348,7 +1349,6 @@ async function loadProfile(login) {
     (data.posts.map(renderPost).join('') || '<div class="card muted">Постов пока нет</div>');
 }
 
-// настройки
 function fillSettings() {
   $('set-name').value = ME.name || '';
   $('set-bio').value = ME.bio || '';
@@ -1378,7 +1378,6 @@ async function changePassword() {
   setTimeout(() => { $('pw-msg').textContent = ''; }, 3000);
 }
 
-// админка
 function switchAdminTab(tab) {
   ADMIN_TAB = tab;
   $('atab-users').classList.toggle('active', tab === 'users');
@@ -1447,7 +1446,6 @@ async function adminGroupAction(type, id, boxId) {
   } catch (err) { alert(err.message); }
 }
 
-// поиск
 $('search-input').addEventListener('input', e => {
   clearTimeout(searchTimer);
   const q = e.target.value.trim();
@@ -1484,7 +1482,6 @@ async function doSearch(q) {
     : '<div class="muted">Каналов не найдено</div>';
 }
 
-// утилиты
 function fmtTime(t) {
   const d = new Date(t), now = new Date();
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -1492,7 +1489,6 @@ function fmtTime(t) {
   return d.toLocaleDateString('ru-RU') + ' в ' + hm;
 }
 
-// старт
 window.addEventListener('DOMContentLoaded', async () => {
   $('modal-check-icon').innerHTML = checkSvg(70);
   if (TOKEN) {
@@ -1508,7 +1504,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-// фоновая проверка бана каждые 10 секунд
 setInterval(async () => {
   if (!TOKEN) return;
   try { await api('/api/me'); } catch (e) { /* окно бана уже показано внутри api() */ }
