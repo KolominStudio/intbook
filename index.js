@@ -11,10 +11,9 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
-// ВИДЕО: 300 МБ файла, в base64 это примерно в 1.35 раза больше
-const MAX_VIDEO_FILE = 300 * 1024 * 1024;
-const MAX_VIDEO_B64 = Math.floor(MAX_VIDEO_FILE * 1.4);
-// Лимит тела запроса: запас на видео + прочее
+// ВИДЕО: до 300 МБ. base64 увеличивает размер примерно в 1.37 раза
+const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
+// Лимит тела запроса с запасом
 const BODY_LIMIT = 500 * 1024 * 1024;
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -55,7 +54,7 @@ function ensureStartUsers() {
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
-  // МИГРАЦИЯ: у старых групп появляется список админов
+  // миграция: у старых групп появляется список админов
   for (const g of db.groups) {
     if (!Array.isArray(g.admins)) g.admins = [];
   }
@@ -85,9 +84,7 @@ function findUser(login) {
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
 function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
-function isSuperAdmin(user) {
-  return user && user.login === 'Tim';
-}
+function isSuperAdmin(user) { return user && user.login === 'Tim'; }
 
 function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
@@ -133,7 +130,7 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-// ВИДЕО: читаем тело запроса частями, лимит поднят до ~500 МБ
+// ВИДЕО: читаем тело частями, лимит ~500 МБ
 function readBody(req) {
   return new Promise(resolve => {
     const chunks = [];
@@ -142,12 +139,7 @@ function readBody(req) {
     req.on('data', c => {
       if (dead) return;
       size += c.length;
-      if (size > BODY_LIMIT) {
-        dead = true;
-        req.destroy();
-        resolve({});
-        return;
-      }
+      if (size > BODY_LIMIT) { dead = true; req.destroy(); resolve({}); return; }
       chunks.push(c);
     });
     req.on('end', () => {
@@ -284,7 +276,6 @@ const server = http.createServer(async (req, res) => {
       const posts = db.posts.filter(x => x.groupId === g.id)
         .sort((a, b) => b.time - a.time).map(x => postView(x, me));
       const owner = findUser(g.owner);
-      // АДМИНКА: список участников для выбора нового админа
       const memberInfos = g.members.map(l => {
         const mu = findUser(l);
         return mu ? { ...pub(mu), isGroupAdmin: (g.admins || []).includes(l) } :
@@ -317,14 +308,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // ---- АДМИНКА: назначить/снять админа группы или канала ----
+    // ---- АДМИНКА ГРУППЫ: назначить/снять админа ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
       if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может назначать админов' });
       if (!Array.isArray(g.admins)) g.admins = [];
-      const targetLogin = String(body.login || '').trim().toLowerCase();
-      const target = findUser(targetLogin);
+      const target = findUser(String(body.login || '').trim());
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
       if (target.login === g.owner) return send(res, 400, { error: 'Владелец уже главнее админа' });
       if (!g.members.includes(target.login)) return send(res, 400, { error: 'Пользователь не участник этой общности' });
@@ -334,7 +324,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me), isAdmin: idx === -1 });
     }
 
-    // ---- переименование группы/канала ----
+    // ---- переименование ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -601,7 +591,10 @@ const server = http.createServer(async (req, res) => {
         db.posts = db.posts.filter(x => x.author !== target.login);
         db.stories = db.stories.filter(x => x.author !== target.login);
         db.messages = db.messages.filter(x => x.from !== target.login && x.to !== target.login);
-        for (const g of db.groups) g.members = g.members.filter(x => x !== target.login);
+        for (const g of db.groups) {
+          g.members = g.members.filter(x => x !== target.login);
+          if (Array.isArray(g.admins)) g.admins = g.admins.filter(x => x !== target.login);
+        }
         for (const post of db.posts) {
           post.likes = post.likes.filter(l => l !== target.login);
           post.comments = post.comments.filter(c => c.author !== target.login);
