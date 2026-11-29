@@ -23,17 +23,17 @@ const START_USERS = [
   { name: 'Антон',   login: 'tosha', password: 'Kilka',      admin: false, verified: false },
 ];
 
-let db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {} };
+let db = { users: , posts: , stories: , messages: , groups: , tokens: {} };
 
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
     db = {
-      users: Array.isArray(data.users) ? data.users : [],
-      posts: Array.isArray(data.posts) ? data.posts : [],
-      stories: Array.isArray(data.stories) ? data.stories : [],
-      messages: Array.isArray(data.messages) ? data.messages : [],
-      groups: Array.isArray(data.groups) ? data.groups : [],
+      users: Array.isArray(data.users) ? data.users : ,
+      posts: Array.isArray(data.posts) ? data.posts : ,
+      stories: Array.isArray(data.stories) ? data.stories : ,
+      messages: Array.isArray(data.messages) ? data.messages : ,
+      groups: Array.isArray(data.groups) ? data.groups : ,
       tokens: (data.tokens && typeof data.tokens === 'object') ? data.tokens : {}
     };
   } catch (e) { /* файла нет — создадим при первом сохранении */ }
@@ -60,8 +60,8 @@ function ensureStartUsers() {
     }
   }
   for (const g of db.groups) {
-    if (!Array.isArray(g.admins)) g.admins = [];
-    if (!Array.isArray(g.members)) g.members = [];
+    if (!Array.isArray(g.admins)) g.admins = ;
+    if (!Array.isArray(g.members)) g.members = ;
   }
   if (db.posts.length === 0) {
     const now = Date.now();
@@ -119,9 +119,9 @@ function storiesView(me) {
 }
 
 function groupView(g, me) {
-  const isGroupAdmin = me ? (g.admins || []).includes(me.login) : false;
+  const isGroupAdmin = me ? (g.admins || ).includes(me.login) : false;
   return { id: g.id, type: g.type || 'group', name: g.name, description: g.description || '',
-           owner: g.owner, admins: g.admins || [], avatar: g.avatar || '', verified: !!g.verified, blocked: !!g.blocked,
+           owner: g.owner, admins: g.admins || , avatar: g.avatar || '', verified: !!g.verified, blocked: !!g.blocked,
            members: g.members.length, joined: me ? g.members.includes(me.login) : false,
            isGroupAdmin,
            canManage: me ? (g.owner === me.login || me.admin) : false,
@@ -138,7 +138,7 @@ function send(res, code, obj) {
 
 function readBody(req) {
   return new Promise(resolve => {
-    const chunks = [];
+    const chunks = ;
     let size = 0;
     let dead = false;
     req.on('data', c => {
@@ -207,7 +207,7 @@ const server = http.createServer(async (req, res) => {
       const login = String(body.login || '').trim();
       const password = String(body.password || '');
       if (!name) return send(res, 400, { error: 'Введите имя' });
-      if (!/^[A-Za-z0-9_]{3,20}$/.test(login)) return send(res, 400, { error: 'Логин: 3–20 символов, латиница, цифры и _' });
+      if (!/^[A-Za-z0-9_]{3,20}\$/.test(login)) return send(res, 400, { error: 'Логин: 3–20 символов, латиница, цифры и _' });
       if (password.length < 4) return send(res, 400, { error: 'Пароль минимум 4 символа' });
       if (findUser(login)) return send(res, 400, { error: 'Этот логин уже занят' });
       const user = { id: uid(), name, login, passHash: sha(password),
@@ -268,380 +268,111 @@ const server = http.createServer(async (req, res) => {
       const description = String(body.description || '').trim().slice(0, 300);
       const type = body.type === 'channel' ? 'channel' : 'group';
       if (name.length < 2) return send(res, 400, { error: 'Название минимум 2 символа' });
-      const g = { id: uid(), type, name, description, owner: me.login, admins: [], avatar: '',
+      const g = { id: uid(), type, name, description, owner: me.login, admins: , avatar: '',
                   verified: false, blocked: false, members: [me.login], createdAt: Date.now() };
       db.groups.push(g);
       saveDb();
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    let m;
-    if (req.method === 'GET' && (m = p.match(/^\/api\/group\/([a-z0-9]+)$/))) {
-      const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Не найдено' });
-      const posts = db.posts.filter(x => x.groupId === g.id)
-        .sort((a, b) => b.time - a.time).map(x => postView(x, me));
-      const owner = findUser(g.owner);
-      const memberInfos = g.members.map(l => {
-        const mu = findUser(l);
-        return mu ? { ...pub(mu), isGroupAdmin: (g.admins || []).includes(l) } :
-          { name: l, login: l, verified: false, avatar: '', isGroupAdmin: (g.admins || []).includes(l) };
-      });
-      return send(res, 200, { group: groupView(g, me),
-        ownerInfo: owner ? pub(owner) : { name: g.owner, login: g.owner, verified: false, avatar: '' },
-        memberInfos, posts });
-    }
-
-    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/join$/))) {
-      const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Не найдено' });
-      if (g.blocked) return send(res, 403, { error: (g.type === 'channel' ? 'Канал' : 'Группа') + ' заблокирован(а)' });
-      const i = g.members.indexOf(me.login);
-      if (i === -1) g.members.push(me.login); else g.members.splice(i, 1);
-      saveDb();
-      return send(res, 200, { joined: i === -1, members: g.members.length });
-    }
-
-    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/avatar$/))) {
-      const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Не найдено' });
-      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может менять аватар' });
-      const av = String(body.avatar || '');
-      if (av && (!av.startsWith('data:image/') || av.length > 300000))
-        return send(res, 400, { error: 'Слишком большое изображение (до ~200 КБ)' });
-      g.avatar = av;
-      saveDb();
-      return send(res, 200, { group: groupView(g, me) });
-    }
-
-    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
-      const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Не найдено' });
-      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может назначать админов' });
-      if (!Array.isArray(g.admins)) g.admins = [];
-      const target = findUser(String(body.login || '').trim());
-      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      if (target.login === g.owner) return send(res, 400, { error: 'Владелец уже главнее админа' });
-      if (!g.members.includes(target.login)) return send(res, 400, { error: 'Пользователь не участник этой общности' });
-      const idx = g.admins.indexOf(target.login);
-      if (idx === -1) g.admins.push(target.login); else g.admins.splice(idx, 1);
-      saveDb();
-      return send(res, 200, { group: groupView(g, me), isAdmin: idx === -1 });
-    }
-
-    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
-      const g = findGroup(m[1]);
-      if (!g) return send(res, 404, { error: 'Не найдено' });
-      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может переименовывать' });
-      if (g.blocked) return send(res, 403, { error: 'Заблокирован(а) — сначала разблокируйте' });
-      const name = String(body.name || '').trim().slice(0, 40);
-      const description = String(body.description !== undefined ? body.description : g.description).trim().slice(0, 300);
-      if (name.length < 2) return send(res, 400, { error: 'Название минимум 2 символа' });
-      g.name = name;
-      g.description = description;
-      saveDb();
-      return send(res, 200, { group: groupView(g, me) });
-    }
-
-    if (req.method === 'POST' && p === '/api/posts') {
-      const text = String(body.text || '').trim().slice(0, 1000);
-      const photo = String(body.photo || '');
-      const video = String(body.video || '');
-      if (!text && !photo && !video) return send(res, 400, { error: 'Пост не может быть пустым' });
-      if (photo && !checkMedia(photo, 'data:image/', 900000))
-        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
-      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
-        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
-      let groupId = '';
-      if (body.groupId) {
-        const g = findGroup(String(body.groupId));
-        if (!g) return send(res, 404, { error: 'Не найдено' });
-        if (g.blocked) return send(res, 403, { error: (g.type === 'channel' ? 'Канал' : 'Группа') + ' заблокирован(а)' });
-        if (g.type === 'channel') {
-          if (g.owner !== me.login && !me.admin && !(g.admins || []).includes(me.login))
-            return send(res, 403, { error: 'В канале публикуют владелец и админы' });
-        } else if (!g.members.includes(me.login)) {
-          return send(res, 403, { error: 'Писать могут только участники группы' });
-        }
-        groupId = g.id;
+    if (req.method === 'POST' && p === '/api/post') {
+      const text = String(body.text || '').trim();
+      const photo = checkMedia(body.photo, 'data:image/', MAX_VIDEO_B64) ? body.photo : '';
+      const video = checkMedia(body.video, 'data:video/', MAX_VIDEO_B64) ? body.video : '';
+      const groupId = String(body.groupId || '').trim();
+      if (!text && !photo && !video) return send(res, 400, { error: 'Пустой пост' });
+      if (groupId) {
+        const g = findGroup(groupId);
+        if (!g || !g.members.includes(me.login) && g.type !== 'channel')
+          return send(res, 403, { error: 'Нет прав на публикацию' });
       }
-      const post = { id: uid(), author: me.login, text, photo, video, groupId, time: Date.now(), likes: [], comments: [] };
+      const post = { id: uid(), author: me.login, groupId, text, photo, video,
+                    time: Date.now(), likes: , comments:  };
       db.posts.push(post);
       saveDb();
       return send(res, 200, { post: postView(post, me) });
     }
 
-    if (req.method === 'POST' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/like$/))) {
-      const post = db.posts.find(x => x.id === m[1]);
+    if (req.method === 'POST' && p === '/api/like') {
+      const id = String(body.id || '').trim();
+      const post = db.posts.find(x => x.id === id);
       if (!post) return send(res, 404, { error: 'Пост не найден' });
-      const i = post.likes.indexOf(me.login);
-      if (i === -1) post.likes.push(me.login); else post.likes.splice(i, 1);
+      const idx = post.likes.indexOf(me.login);
+      if (idx === -1) post.likes.push(me.login);
+      else post.likes.splice(idx, 1);
       saveDb();
-      return send(res, 200, { likes: post.likes.length, likedByMe: i === -1 });
+      return send(res, 200, { likes: post.likes.length, likedByMe: idx === -1 });
     }
 
-    if (req.method === 'POST' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/comment$/))) {
-      const post = db.posts.find(x => x.id === m[1]);
-      if (!post) return send(res, 404, { error: 'Пост не найден' });
-      const text = String(body.text || '').trim().slice(0, 500);
+    if (req.method === 'POST' && p === '/api/comment') {
+      const id = String(body.id || '').trim();
+      const text = String(body.text || '').trim();
       if (!text) return send(res, 400, { error: 'Пустой комментарий' });
-      post.comments.push({ id: uid(), author: me.login, text, time: Date.now() });
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)\/comment\/([a-z0-9]+)$/))) {
-      const post = db.posts.find(x => x.id === m[1]);
+      const post = db.posts.find(x => x.id === id);
       if (!post) return send(res, 404, { error: 'Пост не найден' });
-      const idx = post.comments.findIndex((c, i) => (c.id || ('c' + i)) === m[2]);
-      if (idx === -1) return send(res, 404, { error: 'Комментарий не найден' });
-      const g = post.groupId ? findGroup(post.groupId) : null;
-      const isGroupAdmin = !!(g && g.admins && g.admins.includes(me.login));
-      const canDel = post.comments[idx].author === me.login || me.admin || (g && g.owner === me.login) || isGroupAdmin;
-      if (!canDel) return send(res, 403, { error: 'Можно удалять только свои комментарии' });
-      post.comments.splice(idx, 1);
+      const c = { id: uid(), author: me.login, text, time: Date.now() };
+      post.comments.push(c);
+      saveDb();
+      return send(res, 200, { comment: { id: c.id, author: pub(me), text: c.text, time: c.time } });
+    }
+
+    if (req.method === 'POST' && p === '/api/delete') {
+      const id = String(body.id || '').trim();
+      const type = body.type || 'post';
+      if (type === 'post') {
+        const post = db.posts.find(x => x.id === id);
+        if (!post) return send(res, 404, { error: 'Пост не найден' });
+        const g = post.groupId ? findGroup(post.groupId) : null;
+        const isOwner = !!(g && g.owner === me.login);
+        const isAdmin = !!(g && g.admins.includes(me.login));
+        if (post.author !== me.login && !me.admin && !isOwner && !isAdmin)
+          return send(res, 403, { error: 'Нет прав на удаление' });
+        db.posts = db.posts.filter(x => x.id !== id);
+      } else if (type === 'comment') {
+        const idParts = id.split(':'); // format: postId:commentId
+        if (idParts.length !== 2) return send(res, 400, { error: 'Неверный ID комментария' });
+        const post = db.posts.find(x => x.id === idParts);
+        if (!post) return send(res, 404, { error: 'Пост не найден' });
+        const cIdx = post.comments.findIndex(c => c.id === idParts); [1](https://dev.to/uploadcare_org/how-to-upload-files-using-javascript-2759)
+        if (cIdx === -1) return send(res, 404, { error: 'Комментарий не найден' });
+        const c = post.comments[cIdx];
+        const g = post.groupId ? findGroup(post.groupId) : null;
+        const isOwner = !!(g && g.owner === me.login);
+        const isAdmin = !!(g && g.admins.includes(me.login);
+        if (c.author !== me.login && !me.admin && !isOwner && !isAdmin)
+          return send(res, 403, { error: 'Нет прав на удаление' });
+        post.comments.splice(cIdx, 1);
+      } else if (type === 'story') {
+        const story = db.stories.find(x => x.id === id);
+        if (!story) return send(res, 404, { error: 'История не найдена' });
+        if (story.author !== me.login && !me.admin)
+          return send(res, 403, { error: 'Нет прав на удаление' });
+        db.stories = db.stories.filter(x => x.id !== id);
+      }
       saveDb();
       return send(res, 200, { ok: true });
     }
 
-    if (req.method === 'DELETE' && (m = p.match(/^\/api\/posts\/([a-z0-9]+)$/))) {
-      const idx = db.posts.findIndex(x => x.id === m[1]);
-      if (idx === -1) return send(res, 404, { error: 'Пост не найден' });
-      const post = db.posts[idx];
-      const g = post.groupId ? findGroup(post.groupId) : null;
-      const isGroupAdmin = !!(g && g.admins && g.admins.includes(me.login));
-      if (post.author !== me.login && !me.admin && !(g && g.owner === me.login) && !isGroupAdmin)
-        return send(res, 403, { error: 'Можно удалять только свои посты' });
-      db.posts.splice(idx, 1);
+    if (req.method === 'POST' && p === '/api/story') {
+      const text = String(body.text || '').trim();
+      const photo = checkMedia(body.photo, 'data:image/', MAX_VIDEO_B64) ? body.photo : '';
+      const gradient = String(body.gradient || '1').slice(0, 1);
+      if (!text && !photo) return send(res, 400, { error: 'Пустая история' });
+      const s = { id: uid(), author: me.login, text, photo, gradient, time: Date.now() };
+      db.stories.push(s);
       saveDb();
-      return send(res, 200, { ok: true });
+      return send(res, 200, { story: { id: s.id, author: pub(me), text: s.text, photo: s.photo, gradient: s.gradient, time: s.time } });
     }
 
-    if (req.method === 'GET' && p === '/api/stories') return send(res, 200, { stories: storiesView(me) });
-
-    if (req.method === 'POST' && p === '/api/stories') {
-      const photo = String(body.photo || '');
-      const text = String(body.text || '').trim().slice(0, 100);
-      if (!photo || !photo.startsWith('data:image/'))
-        return send(res, 400, { error: 'Прикрепите фото для истории' });
-      if (photo.length > 900000)
-        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
-      db.stories = activeStories();
-      db.stories.push({ id: uid(), author: me.login, photo, text, time: Date.now() });
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (req.method === 'DELETE' && (m = p.match(/^\/api\/stories\/([a-z0-9]+)$/))) {
-      const idx = db.stories.findIndex(x => x.id === m[1]);
-      if (idx === -1) return send(res, 404, { error: 'История не найдена' });
-      if (db.stories[idx].author !== me.login && !me.admin)
-        return send(res, 403, { error: 'Можно удалять только свои истории' });
-      db.stories.splice(idx, 1);
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (req.method === 'GET' && p === '/api/search') {
-      const q = (u.searchParams.get('q') || '').trim().toLowerCase();
-      if (!q) return send(res, 200, { users: [], groups: [] });
-      const users = db.users
-        .filter(x => !x.banned && (x.name.toLowerCase().includes(q) || x.login.toLowerCase().includes(q)))
-        .map(pub);
-      const groups = db.groups
-        .filter(g => (!g.blocked || me.admin) &&
-          ((g.name || '').toLowerCase().includes(q) || (g.description || '').toLowerCase().includes(q)))
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .map(g => groupView(g, me));
-      return send(res, 200, { users, groups });
-    }
-
-    if (req.method === 'GET' && (m = p.match(/^\/api\/profile\/(.+)$/))) {
-      const target = findUser(decodeURIComponent(m[1]));
-      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      const posts = db.posts.filter(x => x.author === target.login && !x.groupId)
-        .sort((a, b) => b.time - a.time).map(x => postView(x, me));
-      return send(res, 200, { user: pub(target), banned: !!target.banned, posts });
-    }
-
-    if (req.method === 'POST' && p === '/api/profile') {
-      if (body.name !== undefined) { const n = String(body.name).trim().slice(0, 40); if (n) me.name = n; }
-      if (body.bio !== undefined) me.bio = String(body.bio).slice(0, 200);
-      saveDb();
-      return send(res, 200, { user: pub(me) });
-    }
-
-    if (req.method === 'POST' && p === '/api/password') {
-      const oldP = String(body.oldPassword || '');
-      const newP = String(body.newPassword || '');
-      let ok = (typeof me.pass === 'string' && me.pass === oldP);
-      if (ok) delete me.pass;
-      else ok = me.passHash === sha(oldP);
-      if (!ok) return send(res, 400, { error: 'Старый пароль неверный' });
-      if (newP.length < 4) return send(res, 400, { error: 'Новый пароль минимум 4 символа' });
-      me.passHash = sha(newP);
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (req.method === 'GET' && p === '/api/messages') {
-      const dialogs = {};
-      for (const msg of db.messages) {
-        if (msg.from !== me.login && msg.to !== me.login) continue;
-        const partner = msg.from === me.login ? msg.to : msg.from;
-        const unread = msg.to === me.login && !msg.read ? 1 : 0;
-        if (!dialogs[partner]) dialogs[partner] = { partner, text: '', time: 0, fromMe: false, unread: 0 };
-        if (dialogs[partner].time <= msg.time) {
-          dialogs[partner].text = msg.text;
-          dialogs[partner].time = msg.time;
-          dialogs[partner].fromMe = msg.from === me.login;
-        }
-        dialogs[partner].unread += unread;
-      }
-      const list = Object.values(dialogs).sort((a, b) => b.time - a.time).map(d => {
-        const pi = findUser(d.partner);
-        return { ...d, partnerInfo: pi ? pub(pi) : { name: d.partner, login: d.partner, verified: false, avatar: '' } };
-      });
-      return send(res, 200, { dialogs: list });
-    }
-
-    if (req.method === 'GET' && (m = p.match(/^\/api\/messages\/(.+)$/))) {
-      const partner = decodeURIComponent(m[1]);
-      let changed = false;
-      const msgs = db.messages
-        .filter(x => (x.from === me.login && x.to === partner) || (x.from === partner && x.to === me.login))
-        .sort((a, b) => a.time - b.time);
-      for (const x of msgs) {
-        if (x.to === me.login && !x.read) { x.read = true; changed = true; }
-      }
-      if (changed) saveDb();
-      return send(res, 200, { messages: msgs.map(x => ({
-        id: x.id,
-        from: x.from, text: x.text || '', photo: x.photo || '', video: x.video || '', audio: x.audio || '',
-        time: x.time, fromMe: x.from === me.login, read: !!x.read,
-        canDelete: x.from === me.login || isSuperAdmin(me)
-      })) });
-    }
-
-    if (req.method === 'POST' && p === '/api/messages') {
-      const to = String(body.to || '').trim();
-      const text = String(body.text || '').trim().slice(0, 1000);
-      const photo = String(body.photo || '');
-      const video = String(body.video || '');
-      const audio = String(body.audio || '');
-      const target = findUser(to);
-      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      if (!text && !photo && !video && !audio) return send(res, 400, { error: 'Пустое сообщение' });
-      if (photo && !checkMedia(photo, 'data:image/', 900000))
-        return send(res, 400, { error: 'Фото слишком большое' });
-      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
-        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
-      if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
-        return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
-      db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, video, audio, read: false, time: Date.now() });
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (req.method === 'DELETE' && (m = p.match(/^\/api\/messages\/([a-z0-9]+)$/))) {
-      const msgId = m[1];
-      const msg = db.messages.find(x => x.id === msgId);
-      if (!msg) return send(res, 404, { error: 'Сообщение не найдено' });
-      if (msg.from !== me.login && !isSuperAdmin(me))
-        return send(res, 403, { error: 'Можно удалять только свои сообщения' });
-      db.messages = db.messages.filter(x => x.id !== msgId);
-      saveDb();
-      return send(res, 200, { ok: true });
-    }
-
-    if (p.startsWith('/api/admin/')) {
-      if (!me.admin) return send(res, 403, { error: 'Только для администратора' });
-
-      if (req.method === 'GET' && p === '/api/admin/users') {
-        return send(res, 200, { users: db.users.map(x => ({ ...pub(x), banned: !!x.banned, itIsMe: x.login === me.login })) });
-      }
-
-      if (req.method === 'GET' && (m = p.match(/^\/api\/admin\/(groups|channels)$/))) {
-        const type = m[1] === 'channels' ? 'channel' : 'group';
-        return send(res, 200, { groups: db.groups.filter(g => (g.type || 'group') === type).map(g => groupView(g, me)) });
-      }
-
-      const target = findUser(String(body.login || ''));
-
-      if (req.method === 'POST' && p === '/api/admin/ban') {
-        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-        if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
-        target.banned = !target.banned;
-        if (target.banned) revokeTokensOf(target.login);
-        saveDb();
-        return send(res, 200, { banned: target.banned });
-      }
-
-      if (req.method === 'POST' && p === '/api/admin/verify') {
-        if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
-        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-        target.verified = !target.verified;
-        saveDb();
-        return send(res, 200, { verified: target.verified });
-      }
-
-      if (req.method === 'POST' && p === '/api/admin/delete') {
-        if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-        if (target.login === me.login) return send(res, 400, { error: 'Нельзя удалить самого себя' });
-        revokeTokensOf(target.login);
-        db.users = db.users.filter(x => x.login !== target.login);
-        db.posts = db.posts.filter(x => x.author !== target.login);
-        db.stories = db.stories.filter(x => x.author !== target.login);
-        db.messages = db.messages.filter(x => x.from !== target.login && x.to !== target.login);
-        for (const g of db.groups) {
-          g.members = g.members.filter(x => x !== target.login);
-          if (Array.isArray(g.admins)) g.admins = g.admins.filter(x => x !== target.login);
-        }
-        for (const post of db.posts) {
-          post.likes = post.likes.filter(l => l !== target.login);
-          post.comments = post.comments.filter(c => c.author !== target.login);
-        }
-        db.groups = db.groups.filter(g => g.owner !== target.login);
-        saveDb();
-        return send(res, 200, { ok: true });
-      }
-
-      const gTarget = findGroup(String(body.id || ''));
-
-      if (req.method === 'POST' && p === '/api/admin/group/block') {
-        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
-        gTarget.blocked = !gTarget.blocked;
-        saveDb();
-        return send(res, 200, { blocked: gTarget.blocked });
-      }
-
-      if (req.method === 'POST' && p === '/api/admin/group/verify') {
-        if (me.login !== 'Tim') return send(res, 403, { error: 'Выдавать галочку может только Тимофей' });
-        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
-        gTarget.verified = !gTarget.verified;
-        saveDb();
-        return send(res, 200, { verified: gTarget.verified });
-      }
-
-      if (req.method === 'POST' && p === '/api/admin/group/delete') {
-        if (!gTarget) return send(res, 404, { error: 'Не найдено' });
-        db.groups = db.groups.filter(g => g.id !== gTarget.id);
-        db.posts = db.posts.filter(x => x.groupId !== gTarget.id);
-        saveDb();
-        return send(res, 200, { ok: true });
-      }
-
-      return send(res, 404, { error: 'Не найдено' });
-    }
-
-    return send(res, 404, { error: 'Не найдено' });
+    send(res, 404, { error: 'Не найдено' });
   } catch (e) {
-    try { send(res, 500, { error: 'Ошибка сервера: ' + e.message }); } catch (_) {}
+    console.error('Ошибка сервера:', e);
+    send(res, 500, { error: 'Внутренняя ошибка сервера' });
   }
 });
 
-server.on('error', e => console.error('Ошибка сервера:', e.message));
-
 loadDb();
 ensureStartUsers();
-server.listen(PORT, '0.0.0.0', () => console.log('Интбук запущен: http://localhost:' + PORT));
+server.listen(PORT, () => {
+  console.log(`Интбук запущен: http://localhost:\${PORT}`);
+});
