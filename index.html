@@ -6,40 +6,26 @@
 <title>Интбук</title>
 <style>
   :root {
-    --bg: #f4f5fb;
-    --card: #ffffff;
-    --text: #14151a;
-    --muted: #7a7f8a;
-    --accent: #6366f1;
-    --accent-2: #8b5cf6;
-    --accent-soft: #eef0ff;
-    --danger: #ef4444;
-    --ok: #10b981;
-    --r-lg: 22px;
-    --shadow-sm: 0 2px 10px rgba(30, 34, 90, .05);
+    --bg: #f4f5fb; --card: #ffffff; --text: #14151a; --muted: #7a7f8a;
+    --accent: #6366f1; --accent-2: #8b5cf6; --accent-soft: #eef0ff;
+    --danger: #ef4444; --ok: #10b981; --r-lg: 22px;
+    --shadow-sm: 0 2px 10px rgba(30,34,90,.05);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5;
-  }
-  body::before {
-    content: ''; position: fixed; inset: 0; z-index: -1;
-    background:
-      radial-gradient(600px 300px at 12% -5%, rgba(99,102,241,.14), transparent 60%),
-      radial-gradient(700px 350px at 95% 10%, rgba(139,92,246,.12), transparent 60%);
-  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; }
+  body::before { content: ''; position: fixed; inset: 0; z-index: -1;
+    background: radial-gradient(600px 300px at 12% -5%, rgba(99,102,241,.14), transparent 60%), radial-gradient(700px 350px at 95% 10%, rgba(139,92,246,.12), transparent 60%); }
   .hidden { display: none !important; }
   .link { color: var(--accent); cursor: pointer; font-weight: 600; }
   .link:hover { text-decoration: underline; }
   .muted { color: var(--muted); }
   .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
-  #auth-screen {
-    min-height: 100vh;
-    background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #d946ef 120%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
-  }
+  #js-error { position: fixed; bottom: 10px; left: 10px; z-index: 9999; background: #b02a37; color: #fff;
+    padding: 10px 14px; border-radius: 10px; font-size: 12px; max-width: 92vw; word-break: break-word; }
+
+  #auth-screen { min-height: 100vh; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #d946ef 120%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
   .auth-logo { color: #fff; font-size: 52px; font-weight: 800; letter-spacing: -2.5px; margin-bottom: 28px; text-shadow: 0 8px 30px rgba(0,0,0,.25); }
   .auth-card { background: rgba(255,255,255,.96); border-radius: 28px; padding: 32px 28px; width: 100%; max-width: 400px; box-shadow: 0 30px 80px rgba(20,20,60,.35); }
   .auth-tabs { display: flex; background: #f0f1f7; border-radius: 14px; padding: 4px; margin-bottom: 22px; }
@@ -47,11 +33,9 @@
   .auth-tabs button.active { background: #fff; color: var(--text); box-shadow: var(--shadow-sm); }
   #form-login input, #form-register input, .settings-input {
     width: 100%; padding: 14px 16px; border: 1.5px solid #e6e8f0; border-radius: 14px;
-    margin-bottom: 12px; font-size: 15px; font-family: inherit; background: #fafbfe; transition: .18s;
-  }
+    margin-bottom: 12px; font-size: 15px; font-family: inherit; background: #fafbfe; transition: .18s; }
   #form-login input:focus, #form-register input:focus, .settings-input:focus {
-    outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.12);
-  }
+    outline: none; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 4px rgba(99,102,241,.12); }
   .form-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 6px; }
 
   #load-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #6366f1, #8b5cf6); z-index: 300; display: flex; align-items: center; justify-content: center; }
@@ -63,11 +47,11 @@
   header { background: rgba(255,255,255,.82); backdrop-filter: blur(14px); position: sticky; top: 0; z-index: 20; box-shadow: var(--shadow-sm); }
   .header-inner { max-width: 1020px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px 16px 8px; flex-wrap: wrap; }
   .logo { font-size: 26px; font-weight: 800; letter-spacing: -1px; cursor: pointer;
-          background: linear-gradient(90deg, var(--accent), var(--accent-2));
-          -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
+    background: linear-gradient(90deg, var(--accent), var(--accent-2));
+    -webkit-background-clip: text; background-clip: text; color: transparent; white-space: nowrap; }
   #search-input { flex: 1; min-width: 150px; border: 1.5px solid #e6e8f0; border-radius: 99px; padding: 11px 18px; font-size: 14px; font-family: inherit; background: #fafbfe; }
   #search-input:focus { outline: none; border-color: var(--accent); background: #fff; }
-  .header-right { color: var(--text); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .header-right { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
   #header-name { font-weight: 700; }
   nav { max-width: 1020px; margin: 0 auto; display: flex; gap: 6px; padding: 4px 12px 12px; overflow-x: auto; }
   nav button { background: #f0f1f7; color: var(--muted); border: none; padding: 9px 18px; border-radius: 99px; cursor: pointer; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap; transition: .18s; }
@@ -76,12 +60,9 @@
 
   main { max-width: 1020px; margin: 0 auto; padding: 20px 16px 40px; }
   .card { background: var(--card); border-radius: var(--r-lg); padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm); }
-  .btn-blue {
-    background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff;
-    border: none; border-radius: 99px; padding: 11px 22px; font-weight: 700; cursor: pointer;
-    font-size: 14px; font-family: inherit; transition: .18s; box-shadow: 0 6px 18px rgba(99,102,241,.3);
-  }
-  .btn-blue:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(99,102,241,.4); }
+  .btn-blue { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; border: none; border-radius: 99px;
+    padding: 11px 22px; font-weight: 700; cursor: pointer; font-size: 14px; font-family: inherit; transition: .18s; box-shadow: 0 6px 18px rgba(99,102,241,.3); }
+  .btn-blue:hover { transform: translateY(-1px); }
   .btn-blue:disabled { opacity: .55; cursor: default; transform: none; }
   .btn-gray { background: #f0f1f7; border: none; color: var(--text); border-radius: 99px; padding: 10px 18px; cursor: pointer; font-size: 13px; font-weight: 600; font-family: inherit; transition: .18s; }
   .btn-gray:hover { background: #e5e7f2; }
@@ -94,11 +75,9 @@
   .av-40 { width: 44px; height: 44px; font-size: 17px; }
   .av-70 { width: 78px; height: 78px; font-size: 30px; }
   .avatar-clickable { cursor: pointer; position: relative; }
-  .avatar-clickable::after {
-    content: '✎'; position: absolute; right: -2px; bottom: -2px;
+  .avatar-clickable::after { content: '✎'; position: absolute; right: -2px; bottom: -2px;
     background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #fff; border-radius: 50%;
-    width: 20px; height: 20px; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 2.5px solid #fff;
-  }
+    width: 20px; height: 20px; font-size: 11px; display: flex; align-items: center; justify-content: center; border: 2.5px solid #fff; }
   .avatar-center { display: flex; justify-content: center; margin-bottom: 12px; }
 
   #post-text, #gpost-text { width: 100%; min-height: 84px; border: 1.5px solid #e6e8f0; border-radius: 16px; padding: 14px 16px; font: inherit; resize: vertical; background: #fafbfe; }
@@ -111,11 +90,9 @@
   .media-chip .chip-x:hover { color: var(--danger); }
 
   .stories-row { display: flex; gap: 12px; overflow-x: auto; padding: 4px 4px 14px; margin-bottom: 16px; }
-  .story-item {
-    width: 116px; height: 168px; border-radius: 20px; color: #fff; display: flex; align-items: flex-end; padding: 12px;
+  .story-item { width: 116px; height: 168px; border-radius: 20px; color: #fff; display: flex; align-items: flex-end; padding: 12px;
     font-size: 12px; cursor: pointer; flex-shrink: 0; position: relative; overflow: hidden;
-    background-size: cover; background-position: center; box-shadow: var(--shadow-sm); transition: .2s;
-  }
+    background-size: cover; background-position: center; box-shadow: var(--shadow-sm); transition: .2s; }
   .story-item:hover { transform: scale(1.04); }
   .story-item .s-shade { position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.02), rgba(0,0,0,.65)); }
   .story-item .s-body { position: relative; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
@@ -127,11 +104,11 @@
   .g5 { background: linear-gradient(135deg,#0ea5e9,#38bdf8); }
   .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 16px; margin-bottom: 12px; background: #000; }
 
-  #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: rgba(0,0,0,.94); backdrop-filter: blur(6px); }
+  #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: rgba(0,0,0,.94); }
   #story-content { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 14px; }
   #story-img { max-width: 94%; max-height: 76%; border-radius: 20px; object-fit: contain; }
   #story-caption-view { color: #fff; font-size: 22px; font-weight: 800; text-align: center; max-width: 90%; word-break: break-word; }
-  .story-del { position: absolute; top: 18px; right: 18px; z-index: 160; background: rgba(255,255,255,.15); backdrop-filter: blur(8px); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 9px 18px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; }
+  .story-del { position: absolute; top: 18px; right: 18px; z-index: 160; background: rgba(255,255,255,.15); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 9px 18px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; }
 
   .post-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
   .post-time { color: var(--muted); font-size: 12.5px; }
@@ -156,7 +133,7 @@
 
   .vcheck { margin-left: 5px; vertical-align: middle; cursor: pointer; flex-shrink: 0; }
 
-  .modal-overlay { position: fixed; inset: 0; background: rgba(15,15,30,.6); backdrop-filter: blur(8px); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(15,15,30,.6); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .modal-window { background: #fff; border-radius: 28px; padding: 34px 26px; width: 100%; max-width: 420px; text-align: center; position: relative; box-shadow: 0 30px 90px rgba(0,0,0,.4); max-height: 92vh; overflow-y: auto; }
   .modal-check-icon { display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; }
   .modal-title { font-size: 22px; font-weight: 800; letter-spacing: -.4px; margin-bottom: 12px; }
@@ -166,7 +143,7 @@
 
   #ban-modal .modal-window { border: 3px solid var(--danger); }
   .ban-icon { width: 74px; height: 74px; border-radius: 50%; background: linear-gradient(135deg,#ef4444,#dc2626); color: #fff;
-              display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; margin: 0 auto 18px; box-shadow: 0 12px 30px rgba(239,68,68,.4); }
+    display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; margin: 0 auto 18px; }
 
   .messages-wrap { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
   .dialog-row { padding: 12px 10px; cursor: pointer; border-radius: 16px; display: flex; gap: 10px; align-items: center; transition: .15s; }
@@ -191,7 +168,7 @@
   .ico-btn:hover { background: var(--accent-soft); }
   .ico-btn.recording { background: var(--danger); color: #fff; }
 
-  .group-row { display: flex; gap: 12px; align-items: center; padding: 12px 8px; border-radius: 16px; cursor: default; flex-wrap: wrap; transition: .15s; }
+  .group-row { display: flex; gap: 12px; align-items: center; padding: 12px 8px; border-radius: 16px; flex-wrap: wrap; transition: .15s; }
   .group-row:hover { background: #f8f9fe; }
   .group-info { flex: 1; min-width: 160px; }
   .group-desc { color: var(--muted); font-size: 12.5px; }
@@ -201,7 +178,6 @@
   .tag-owner { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; background: #fef3c7; color: #b45309; font-weight: 700; }
   .tag-adm { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; background: #dcfce7; color: #15803d; font-weight: 700; }
   .profile-head { display: flex; gap: 18px; align-items: center; }
-  .profile-bio { margin-top: 6px; }
   .member-row { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #f6f7fb; flex-wrap: wrap; }
   .member-row:last-child { border-bottom: none; }
 
@@ -217,13 +193,12 @@
   .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
   footer { max-width: 1020px; margin: 0 auto; padding: 20px 16px 40px; text-align: center; color: var(--muted); }
-  .kolgram-btn { display: inline-block; background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; padding: 12px 28px; border-radius: 99px; text-decoration: none; font-weight: 700; margin: 10px 6px 0; box-shadow: 0 8px 24px rgba(99,102,241,.35); }
+  .kolgram-btn { display: inline-block; background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; padding: 12px 28px; border-radius: 99px; text-decoration: none; font-weight: 700; margin: 10px 6px 0; }
   .kolgram-btn:hover { transform: translateY(-1px); }
 
   @media (max-width: 720px) {
     .messages-wrap { grid-template-columns: 1fr; }
     .logo { font-size: 21px; }
-    .header-right span { display: none; }
     .profile-head, .group-head { flex-direction: column; text-align: center; }
     #chat-list { height: 300px; }
     .msg { max-width: 92%; }
@@ -232,25 +207,36 @@
 </head>
 <body>
 
+<div id="js-error" style="display:none"></div>
+<script>
+window.addEventListener('error', function (e) {
+  var box = document.getElementById('js-error');
+  if (box) {
+    box.style.display = 'block';
+    box.textContent = 'Ошибка скрипта: ' + (e.message || e.type) + (e.lineno ? (' (строка ' + e.lineno + ')') : '');
+  }
+});
+</script>
+
 <div id="auth-screen">
   <div class="auth-logo">Интбук</div>
   <div class="auth-card">
     <div class="auth-tabs">
-      <button id="tab-login" class="active" onclick="switchAuthTab('login')">Вход</button>
-      <button id="tab-register" onclick="switchAuthTab('register')">Регистрация</button>
+      <button type="button" id="tab-login" class="active" onclick="switchAuthTab('login')">Вход</button>
+      <button type="button" id="tab-register" onclick="switchAuthTab('register')">Регистрация</button>
     </div>
-    <form id="form-login">
+    <form id="form-login" onsubmit="event.preventDefault(); doLogin(); return false;">
       <input id="li-login" placeholder="Логин" autocomplete="username" required>
       <input id="li-pass" type="password" placeholder="Пароль" autocomplete="current-password" required>
       <div class="form-error" id="li-error"></div>
-      <button class="btn-blue" type="submit" style="width:100%">Войти</button>
+      <button type="submit" class="btn-blue" style="width:100%">Войти</button>
     </form>
-    <form id="form-register" style="display:none">
+    <form id="form-register" style="display:none" onsubmit="event.preventDefault(); doRegister(); return false;">
       <input id="rg-name" placeholder="Имя" required>
       <input id="rg-login" placeholder="Логин" required>
       <input id="rg-pass" type="password" placeholder="Пароль" required>
       <div class="form-error" id="rg-error"></div>
-      <button class="btn-blue" type="submit" style="width:100%">Зарегистрироваться</button>
+      <button type="submit" class="btn-blue" style="width:100%">Зарегистрироваться</button>
     </form>
   </div>
 </div>
@@ -269,16 +255,16 @@
       <input id="search-input" placeholder="Поиск людей, групп и каналов...">
       <div class="header-right">
         <span id="header-name"></span>
-        <button class="btn-gray" onclick="logout()">Выйти</button>
+        <button type="button" class="btn-gray" onclick="logout()">Выйти</button>
       </div>
     </div>
     <nav>
-      <button data-view="feed" class="active" onclick="showView('feed')">Лента</button>
-      <button data-view="groups" onclick="showView('groups')">Группы</button>
-      <button data-view="messages" onclick="showView('messages')">Сообщения</button>
-      <button data-view="profile" onclick="showView('profile')">Профиль</button>
-      <button data-view="settings" onclick="showView('settings')">Настройки</button>
-      <button data-view="admin" id="nav-admin" style="display:none" onclick="showView('admin')">Админ-панель</button>
+      <button type="button" data-view="feed" class="active" onclick="showView('feed')">Лента</button>
+      <button type="button" data-view="groups" onclick="showView('groups')">Группы</button>
+      <button type="button" data-view="messages" onclick="showView('messages')">Сообщения</button>
+      <button type="button" data-view="profile" onclick="showView('profile')">Профиль</button>
+      <button type="button" data-view="settings" onclick="showView('settings')">Настройки</button>
+      <button type="button" data-view="admin" id="nav-admin" style="display:none" onclick="showView('admin')">Админ-панель</button>
     </nav>
   </header>
 
@@ -372,9 +358,9 @@
     <section id="view-admin" class="view hidden">
       <div class="card">
         <div class="admin-tabs">
-          <button id="atab-users" class="active" onclick="switchAdminTab('users')">Пользователи</button>
-          <button id="atab-groups" onclick="switchAdminTab('groups')">Группы</button>
-          <button id="atab-channels" onclick="switchAdminTab('channels')">Каналы</button>
+          <button type="button" id="atab-users" class="active" onclick="switchAdminTab('users')">Пользователи</button>
+          <button type="button" id="atab-groups" onclick="switchAdminTab('groups')">Группы</button>
+          <button type="button" id="atab-channels" onclick="switchAdminTab('channels')">Каналы</button>
         </div>
         <div id="admin-users-list"></div>
         <div id="admin-groups-list" style="display:none"></div>
@@ -407,7 +393,7 @@
 
 <div id="story-modal" class="modal-overlay hidden" onclick="if(event.target===this)cancelStory()">
   <div class="modal-window">
-    <button class="close-modal" onclick="cancelStory()">&times;</button>
+    <button type="button" class="close-modal" onclick="cancelStory()">&times;</button>
     <h2 class="modal-title">Новая история</h2>
     <img id="story-preview" class="story-preview" alt="">
     <input id="story-caption" class="settings-input" placeholder="Название (можно оставить пустым)">
@@ -416,7 +402,7 @@
 </div>
 
 <div id="story-viewer" class="hidden" onclick="closeStory()">
-  <button class="story-del hidden" id="story-del-btn" onclick="deleteCurrentStory(event)">Удалить историю</button>
+  <button type="button" class="story-del hidden" id="story-del-btn" onclick="deleteCurrentStory(event)">Удалить историю</button>
   <div id="story-content">
     <img id="story-img" alt="">
     <div id="story-caption-view"></div>
@@ -425,7 +411,7 @@
 
 <div id="verify-modal" class="modal-overlay hidden" onclick="if(event.target===this)closeVerifyModal()">
   <div class="modal-window">
-    <button class="close-modal" onclick="closeVerifyModal()">&times;</button>
+    <button type="button" class="close-modal" onclick="closeVerifyModal()">&times;</button>
     <div class="modal-check-icon" id="modal-check-icon"></div>
     <h2 class="modal-title">Верифицированный профиль</h2>
     <p class="modal-text">Профиль подтверждён Командой <strong>Kolomin Studio</strong>. Он действительно принадлежит известной личности, проекту или бренду.</p>
@@ -697,10 +683,6 @@ function switchAuthTab(tab) {
   $('rg-error').textContent = '';
 }
 
-$('form-login').addEventListener('submit', e => {
-  e.preventDefault();
-  doLogin();
-});
 async function doLogin() {
   const errBox = $('li-error');
   errBox.textContent = '';
@@ -712,10 +694,6 @@ async function doLogin() {
   }
 }
 
-$('form-register').addEventListener('submit', e => {
-  e.preventDefault();
-  doRegister();
-});
 async function doRegister() {
   const errBox = $('rg-error');
   errBox.textContent = '';
@@ -1340,7 +1318,7 @@ async function loadProfile(login) {
     '<div>' +
     '<h2>' + esc(u.name) + vBadge(u) + '</h2>' +
     '<div class="muted">@' + esc(u.login) + '</div>' +
-    '<div class="profile-bio">' + (esc(u.bio) || '<i>Био пока пусто</i>') + '</div>' +
+    '<div>' + (esc(u.bio) || '<i>Био пока пусто</i>') + '</div>' +
     (data.banned ? '<div style="margin-top:6px;display:inline-block;background:#feecec;color:var(--danger);border-radius:99px;padding:3px 12px;font-size:11px;font-weight:700">Аккаунт заблокирован</div>' : '') +
     '</div></div>' +
     (u.login === ME.login
