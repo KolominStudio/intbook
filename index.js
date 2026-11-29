@@ -11,6 +11,12 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
+// ВИДЕО: 300 МБ файла, в base64 это примерно в 1.35 раза больше
+const MAX_VIDEO_FILE = 300 * 1024 * 1024;
+const MAX_VIDEO_B64 = Math.floor(MAX_VIDEO_FILE * 1.4);
+// Лимит тела запроса: запас на видео + прочее
+const BODY_LIMIT = 500 * 1024 * 1024;
+
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const uid = () => crypto.randomBytes(8).toString('hex');
 
@@ -49,12 +55,16 @@ function ensureStartUsers() {
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
+  // МИГРАЦИЯ: у старых групп появляется список админов
+  for (const g of db.groups) {
+    if (!Array.isArray(g.admins)) g.admins = [];
+  }
   if (db.posts.length === 0) {
     const now = Date.now();
     db.posts.push({
       id: uid(), author: 'Tim', groupId: '',
-      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, создавать группы и каналы.',
-      time: now, likes: ['yulia'], photo: '',
+      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, фото и видео, создавать группы и каналы.',
+      time: now, likes: ['yulia'], photo: '', video: '',
       comments: [{ id: uid(), author: 'yulia', text: 'Отличная соцсеть!', time: now }]
     });
   }
@@ -83,16 +93,17 @@ function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
   const g = post.groupId ? findGroup(post.groupId) : null;
   const isOwner = !!(g && g.owner === me.login);
+  const isGroupAdmin = !!(g && g.admins && g.admins.includes(me.login));
   return {
-    id: post.id, text: post.text, photo: post.photo || '', time: post.time,
+    id: post.id, text: post.text, photo: post.photo || '', video: post.video || '', time: post.time,
     groupId: post.groupId || '',
     likes: post.likes.length,
     likedByMe: post.likes.includes(me.login),
-    canDelete: post.author === me.login || me.admin || isOwner,
+    canDelete: post.author === me.login || me.admin || isOwner || isGroupAdmin,
     comments: post.comments.map((c, i) => {
       const a = findUser(c.author) || { name: c.author, login: c.author, verified: false, avatar: '' };
       return { id: c.id || ('c' + i), author: pub(a), text: c.text, time: c.time,
-               canDelete: c.author === me.login || me.admin || isOwner };
+               canDelete: c.author === me.login || me.admin || isOwner || isGroupAdmin };
     }),
     author: pub(author)
   };
@@ -105,24 +116,49 @@ function storiesView(me) {
   });
 }
 function groupView(g, me) {
+  const isGroupAdmin = me ? (g.admins || []).includes(me.login) : false;
   return { id: g.id, type: g.type || 'group', name: g.name, description: g.description || '',
-           owner: g.owner, avatar: g.avatar || '', verified: !!g.verified, blocked: !!g.blocked,
+           owner: g.owner, admins: g.admins || [], avatar: g.avatar || '', verified: !!g.verified, blocked: !!g.blocked,
            members: g.members.length, joined: me ? g.members.includes(me.login) : false,
-           canManage: me ? (g.owner === me.login || me.admin) : false, time: g.createdAt };
+           isGroupAdmin,
+           canManage: me ? (g.owner === me.login || me.admin) : false,
+           canPost: me ? ((g.type === 'channel')
+             ? (g.owner === me.login || me.admin || isGroupAdmin)
+             : g.members.includes(me.login)) : false,
+           time: g.createdAt };
 }
 
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
 }
+
+// ВИДЕО: читаем тело запроса частями, лимит поднят до ~500 МБ
 function readBody(req) {
   return new Promise(resolve => {
-    let data = '';
-    req.on('data', c => { data += c; if (data.length > 8e6) req.destroy(); });
-    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
-    req.on('error', () => resolve({}));
+    const chunks = [];
+    let size = 0;
+    let dead = false;
+    req.on('data', c => {
+      if (dead) return;
+      size += c.length;
+      if (size > BODY_LIMIT) {
+        dead = true;
+        req.destroy();
+        resolve({});
+        return;
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (dead) return;
+      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
+      catch (e) { resolve({}); }
+    });
+    req.on('error', () => { if (!dead) resolve({}); });
   });
 }
+
 function authUser(req) {
   const t = req.headers['x-token'] || '';
   const login = db.tokens[t];
@@ -161,8 +197,7 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const me = authUser(req);
 
-    // БАН: заблокированному пользователю запрещены ВСЕ действия,
-    // его токен аннулируется, фронт получит флаг banned и покажет окно бана
+    // БАН: заблокированному запрещены все действия, токен аннулируется
     if (me && me.banned && !isSuperAdmin(me)) {
       revokeTokensOf(me.login);
       saveDb();
@@ -190,7 +225,6 @@ const server = http.createServer(async (req, res) => {
       const password = String(body.password || '');
       const user = findUser(login);
       if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
-      // БАН: при входе забаненным — сразу окно бана (фронт видит флаг banned)
       if (user.banned && !isSuperAdmin(user))
         return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
       if (typeof user.pass === 'string' && user.pass) {
@@ -236,7 +270,7 @@ const server = http.createServer(async (req, res) => {
       const description = String(body.description || '').trim().slice(0, 300);
       const type = body.type === 'channel' ? 'channel' : 'group';
       if (name.length < 2) return send(res, 400, { error: 'Название минимум 2 символа' });
-      const g = { id: uid(), type, name, description, owner: me.login, avatar: '',
+      const g = { id: uid(), type, name, description, owner: me.login, admins: [], avatar: '',
                   verified: false, blocked: false, members: [me.login], createdAt: Date.now() };
       db.groups.push(g);
       saveDb();
@@ -250,9 +284,15 @@ const server = http.createServer(async (req, res) => {
       const posts = db.posts.filter(x => x.groupId === g.id)
         .sort((a, b) => b.time - a.time).map(x => postView(x, me));
       const owner = findUser(g.owner);
+      // АДМИНКА: список участников для выбора нового админа
+      const memberInfos = g.members.map(l => {
+        const mu = findUser(l);
+        return mu ? { ...pub(mu), isGroupAdmin: (g.admins || []).includes(l) } :
+          { name: l, login: l, verified: false, avatar: '', isGroupAdmin: (g.admins || []).includes(l) };
+      });
       return send(res, 200, { group: groupView(g, me),
         ownerInfo: owner ? pub(owner) : { name: g.owner, login: g.owner, verified: false, avatar: '' },
-        posts });
+        memberInfos, posts });
     }
 
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/join$/))) {
@@ -277,6 +317,23 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
+    // ---- АДМИНКА: назначить/снять админа группы или канала ----
+    if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
+      const g = findGroup(m[1]);
+      if (!g) return send(res, 404, { error: 'Не найдено' });
+      if (g.owner !== me.login && !me.admin) return send(res, 403, { error: 'Только владелец может назначать админов' });
+      if (!Array.isArray(g.admins)) g.admins = [];
+      const targetLogin = String(body.login || '').trim().toLowerCase();
+      const target = findUser(targetLogin);
+      if (!target) return send(res, 404, { error: 'Пользователь не найден' });
+      if (target.login === g.owner) return send(res, 400, { error: 'Владелец уже главнее админа' });
+      if (!g.members.includes(target.login)) return send(res, 400, { error: 'Пользователь не участник этой общности' });
+      const idx = g.admins.indexOf(target.login);
+      if (idx === -1) g.admins.push(target.login); else g.admins.splice(idx, 1);
+      saveDb();
+      return send(res, 200, { group: groupView(g, me), isAdmin: idx === -1 });
+    }
+
     // ---- переименование группы/канала ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
       const g = findGroup(m[1]);
@@ -295,23 +352,26 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/posts') {
       const text = String(body.text || '').trim().slice(0, 1000);
       const photo = String(body.photo || '');
-      if (!text && !photo) return send(res, 400, { error: 'Пост не может быть пустым' });
+      const video = String(body.video || '');
+      if (!text && !photo && !video) return send(res, 400, { error: 'Пост не может быть пустым' });
       if (photo && !checkMedia(photo, 'data:image/', 900000))
         return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
+      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
+        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
       let groupId = '';
       if (body.groupId) {
         const g = findGroup(String(body.groupId));
         if (!g) return send(res, 404, { error: 'Не найдено' });
         if (g.blocked) return send(res, 403, { error: (g.type === 'channel' ? 'Канал' : 'Группа') + ' заблокирован(а)' });
         if (g.type === 'channel') {
-          if (g.owner !== me.login && !me.admin)
-            return send(res, 403, { error: 'В канале публикуют только владелец и админ' });
+          if (g.owner !== me.login && !me.admin && !(g.admins || []).includes(me.login))
+            return send(res, 403, { error: 'В канале публикуют владелец и админы' });
         } else if (!g.members.includes(me.login)) {
           return send(res, 403, { error: 'Писать могут только участники группы' });
         }
         groupId = g.id;
       }
-      const post = { id: uid(), author: me.login, text, photo, groupId, time: Date.now(), likes: [], comments: [] };
+      const post = { id: uid(), author: me.login, text, photo, video, groupId, time: Date.now(), likes: [], comments: [] };
       db.posts.push(post);
       saveDb();
       return send(res, 200, { post: postView(post, me) });
@@ -342,7 +402,8 @@ const server = http.createServer(async (req, res) => {
       const idx = post.comments.findIndex((c, i) => (c.id || ('c' + i)) === m[2]);
       if (idx === -1) return send(res, 404, { error: 'Комментарий не найден' });
       const g = post.groupId ? findGroup(post.groupId) : null;
-      const canDel = post.comments[idx].author === me.login || me.admin || (g && g.owner === me.login);
+      const isGroupAdmin = !!(g && g.admins && g.admins.includes(me.login));
+      const canDel = post.comments[idx].author === me.login || me.admin || (g && g.owner === me.login) || isGroupAdmin;
       if (!canDel) return send(res, 403, { error: 'Можно удалять только свои комментарии' });
       post.comments.splice(idx, 1);
       saveDb();
@@ -354,7 +415,8 @@ const server = http.createServer(async (req, res) => {
       if (idx === -1) return send(res, 404, { error: 'Пост не найден' });
       const post = db.posts[idx];
       const g = post.groupId ? findGroup(post.groupId) : null;
-      if (post.author !== me.login && !me.admin && !(g && g.owner === me.login))
+      const isGroupAdmin = !!(g && g.admins && g.admins.includes(me.login));
+      if (post.author !== me.login && !me.admin && !(g && g.owner === me.login) && !isGroupAdmin)
         return send(res, 403, { error: 'Можно удалять только свои посты' });
       db.posts.splice(idx, 1);
       saveDb();
@@ -462,7 +524,7 @@ const server = http.createServer(async (req, res) => {
       if (changed) saveDb();
       return send(res, 200, { messages: msgs.map(x => ({
         id: x.id,
-        from: x.from, text: x.text || '', photo: x.photo || '', audio: x.audio || '',
+        from: x.from, text: x.text || '', photo: x.photo || '', video: x.video || '', audio: x.audio || '',
         time: x.time, fromMe: x.from === me.login, read: !!x.read,
         canDelete: x.from === me.login || isSuperAdmin(me)
       })) });
@@ -472,21 +534,23 @@ const server = http.createServer(async (req, res) => {
       const to = String(body.to || '').trim();
       const text = String(body.text || '').trim().slice(0, 1000);
       const photo = String(body.photo || '');
+      const video = String(body.video || '');
       const audio = String(body.audio || '');
       const target = findUser(to);
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
-      if (!text && !photo && !audio) return send(res, 400, { error: 'Пустое сообщение' });
+      if (!text && !photo && !video && !audio) return send(res, 400, { error: 'Пустое сообщение' });
       if (photo && !checkMedia(photo, 'data:image/', 900000))
         return send(res, 400, { error: 'Фото слишком большое' });
+      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
+        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
       if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
         return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
-      db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, audio, read: false, time: Date.now() });
+      db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, video, audio, read: false, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
     }
 
     // ---- удаление личного сообщения ----
-    // Свой может удалить только автор сообщения, Тимофей (Tim) — любое у всех.
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/messages\/([a-z0-9]+)$/))) {
       const msgId = m[1];
       const msg = db.messages.find(x => x.id === msgId);
@@ -512,7 +576,6 @@ const server = http.createServer(async (req, res) => {
 
       const target = findUser(String(body.login || ''));
 
-      // БАН: при разбане/бане сбрасываем токены — забаненный вылетает сразу
       if (req.method === 'POST' && p === '/api/admin/ban') {
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
