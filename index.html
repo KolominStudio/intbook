@@ -125,7 +125,7 @@ footer{max-width:1000px;margin:0 auto;padding:18px 14px 36px;text-align:center;c
 <div id="jserr" style="display:none"></div>
 
 <script>
-// СЕРДЦЕ ВХОДА: определено ДО формы, работает даже если основной скрипт оборван
+// Скрипт №1: вход и регистрация. Определён ДО формы — работает, даже если большой скрипт ниже оборвётся.
 window.addEventListener('error',function(e){var b=document.getElementById('jserr');if(b){b.style.display='block';b.textContent='Ошибка скрипта: '+(e.message||e.type)+(e.lineno?(' (строка '+e.lineno+')'):'');}});
 
 window.AUTH_TOKEN = localStorage.getItem('intbook_token') || '';
@@ -374,6 +374,7 @@ window.logout = function(){
 <input type="file" id="gavI" accept="image/*" class="fhide">
 
 <script>
+// Скрипт №2: всё остальное. Если он оборвётся — вход и регистрация всё равно работают.
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var TOKEN=window.AUTH_TOKEN||'';
@@ -896,8 +897,8 @@ async function doSearch(v){
   }
   $('sq1').innerHTML=h||'<div class="muted">Никого не найдено</div>';
   var g1='',g2='';
-  for(var m=0;m<(d.groups||[]).length;m++){
-    var g=d.groups[m];
+  for(var m2=0;m2<(d.groups||[]).length;m2++){
+    var g=d.groups[m2];
     if(g.type==='channel')g2+=growHtml(g);else g1+=growHtml(g);
   }
   $('sq2').innerHTML=g1||'<div class="muted">Групп не найдено</div>';
