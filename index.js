@@ -11,7 +11,6 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
-// Видео до 300 МБ; base64 раздувает файл примерно в 1.4 раза
 const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
 const BODY_LIMIT = 500 * 1024 * 1024;
 
@@ -29,7 +28,14 @@ let db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: 
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {}, ...data };
+    db = {
+      users: Array.isArray(data.users) ? data.users : [],
+      posts: Array.isArray(data.posts) ? data.posts : [],
+      stories: Array.isArray(data.stories) ? data.stories : [],
+      messages: Array.isArray(data.messages) ? data.messages : [],
+      groups: Array.isArray(data.groups) ? data.groups : [],
+      tokens: (data.tokens && typeof data.tokens === 'object') ? data.tokens : {}
+    };
   } catch (e) { /* файла нет — создадим при первом сохранении */ }
 }
 
@@ -55,6 +61,7 @@ function ensureStartUsers() {
   }
   for (const g of db.groups) {
     if (!Array.isArray(g.admins)) g.admins = [];
+    if (!Array.isArray(g.members)) g.members = [];
   }
   if (db.posts.length === 0) {
     const now = Date.now();
@@ -102,6 +109,7 @@ function postView(post, me) {
     author: pub(author)
   };
 }
+
 function storiesView(me) {
   return activeStories().map(s => {
     const author = findUser(s.author) || { name: s.author, login: s.author, verified: false, avatar: '' };
@@ -109,6 +117,7 @@ function storiesView(me) {
              time: s.time, canDelete: s.author === me.login || me.admin, author: pub(author) };
   });
 }
+
 function groupView(g, me) {
   const isGroupAdmin = me ? (g.admins || []).includes(me.login) : false;
   return { id: g.id, type: g.type || 'group', name: g.name, description: g.description || '',
@@ -153,11 +162,13 @@ function authUser(req) {
   if (!login) return null;
   return db.users.find(u => u.login === login) || null;
 }
+
 function issueToken(user) {
   const token = crypto.randomBytes(24).toString('hex');
   db.tokens[token] = user.login;
   return token;
 }
+
 function checkMedia(dataUrl, prefix, maxLen) {
   return typeof dataUrl === 'string' && dataUrl.startsWith(prefix) && dataUrl.length <= maxLen;
 }
@@ -303,7 +314,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // назначить/снять админа группы или канала
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
