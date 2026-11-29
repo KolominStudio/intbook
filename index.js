@@ -11,7 +11,7 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
-// Видео до 300 МБ; base64 раздувает файл примерно в 1.4 раза
+// Видео до 300 МБ; base64 раздувает данные примерно в 1.4 раза
 const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
 const BODY_LIMIT = 500 * 1024 * 1024;
 
@@ -315,7 +315,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // Назначить/снять админа группы или канала
+    // Назначить или снять админа группы/канала
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
