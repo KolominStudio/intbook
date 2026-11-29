@@ -11,9 +11,8 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
-// ВИДЕО: до 300 МБ. base64 увеличивает размер примерно в 1.37 раза
+// Видео до 300 МБ; base64 раздувает файл примерно в 1.4 раза
 const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
-// Лимит тела запроса с запасом
 const BODY_LIMIT = 500 * 1024 * 1024;
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -54,7 +53,6 @@ function ensureStartUsers() {
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
-  // миграция: у старых групп появляется список админов
   for (const g of db.groups) {
     if (!Array.isArray(g.admins)) g.admins = [];
   }
@@ -70,7 +68,6 @@ function ensureStartUsers() {
   saveDb();
 }
 
-// БАН: аннулировать все токены заблокированного пользователя
 function revokeTokensOf(login) {
   for (const t of Object.keys(db.tokens)) {
     if (db.tokens[t] === login) delete db.tokens[t];
@@ -130,7 +127,6 @@ function send(res, code, obj) {
   res.end(JSON.stringify(obj));
 }
 
-// ВИДЕО: читаем тело частями, лимит ~500 МБ
 function readBody(req) {
   return new Promise(resolve => {
     const chunks = [];
@@ -189,7 +185,6 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const me = authUser(req);
 
-    // БАН: заблокированному запрещены все действия, токен аннулируется
     if (me && me.banned && !isSuperAdmin(me)) {
       revokeTokensOf(me.login);
       saveDb();
@@ -308,7 +303,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // ---- АДМИНКА ГРУППЫ: назначить/снять админа ----
+    // назначить/снять админа группы или канала
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -324,7 +319,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me), isAdmin: idx === -1 });
     }
 
-    // ---- переименование ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -438,7 +432,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- поиск: люди + группы + каналы ----
     if (req.method === 'GET' && p === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().toLowerCase();
       if (!q) return send(res, 200, { users: [], groups: [] });
@@ -540,7 +533,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- удаление личного сообщения ----
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/messages\/([a-z0-9]+)$/))) {
       const msgId = m[1];
       const msg = db.messages.find(x => x.id === msgId);
