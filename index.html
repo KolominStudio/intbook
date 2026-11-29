@@ -16,22 +16,15 @@
     --danger: #ef4444;
     --ok: #10b981;
     --r-lg: 22px;
-    --r-md: 14px;
-    --r-sm: 10px;
-    --shadow: 0 10px 40px rgba(30, 34, 90, .08);
     --shadow-sm: 0 2px 10px rgba(30, 34, 90, .05);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
-    font-family: 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    background: var(--bg);
-    color: var(--text);
-    font-size: 15px;
-    line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5;
   }
   body::before {
-    content: '';
-    position: fixed; inset: 0; z-index: -1;
+    content: ''; position: fixed; inset: 0; z-index: -1;
     background:
       radial-gradient(600px 300px at 12% -5%, rgba(99,102,241,.14), transparent 60%),
       radial-gradient(700px 350px at 95% 10%, rgba(139,92,246,.12), transparent 60%);
@@ -40,25 +33,15 @@
   .link { color: var(--accent); cursor: pointer; font-weight: 600; }
   .link:hover { text-decoration: underline; }
   .muted { color: var(--muted); }
-
   .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
-  /* ---------- Экран входа ---------- */
   #auth-screen {
     min-height: 100vh;
     background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 55%, #d946ef 120%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center;
-    padding: 20px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
   }
-  .auth-logo {
-    color: #fff; font-size: 52px; font-weight: 800; letter-spacing: -2.5px;
-    margin-bottom: 28px; text-shadow: 0 8px 30px rgba(0,0,0,.25);
-  }
-  .auth-card {
-    background: rgba(255,255,255,.96);
-    border-radius: 28px; padding: 32px 28px; width: 100%; max-width: 400px;
-    box-shadow: 0 30px 80px rgba(20,20,60,.35);
-  }
+  .auth-logo { color: #fff; font-size: 52px; font-weight: 800; letter-spacing: -2.5px; margin-bottom: 28px; text-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  .auth-card { background: rgba(255,255,255,.96); border-radius: 28px; padding: 32px 28px; width: 100%; max-width: 400px; box-shadow: 0 30px 80px rgba(20,20,60,.35); }
   .auth-tabs { display: flex; background: #f0f1f7; border-radius: 14px; padding: 4px; margin-bottom: 22px; }
   .auth-tabs button { flex: 1; padding: 11px; border: none; background: transparent; border-radius: 11px; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 14px; font-family: inherit; transition: .18s; }
   .auth-tabs button.active { background: #fff; color: var(--text); box-shadow: var(--shadow-sm); }
@@ -71,18 +54,13 @@
   }
   .form-error { color: var(--danger); font-size: 13px; min-height: 18px; margin-bottom: 6px; }
 
-  /* ---------- Загрузка ---------- */
   #load-overlay { position: fixed; inset: 0; background: linear-gradient(135deg, #6366f1, #8b5cf6); z-index: 300; display: flex; align-items: center; justify-content: center; }
   .load-inner { text-align: center; }
   .load-title { color: #fff; font-size: 26px; font-weight: 800; margin-bottom: 24px; }
   .load-bar { width: 260px; max-width: 80vw; height: 8px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; margin: 0 auto; }
   .load-fill { height: 100%; width: 0; background: #fff; border-radius: 99px; transition: width 1.9s linear; }
 
-  /* ---------- Шапка ---------- */
-  header {
-    background: rgba(255,255,255,.82); backdrop-filter: blur(14px);
-    position: sticky; top: 0; z-index: 20; box-shadow: var(--shadow-sm);
-  }
+  header { background: rgba(255,255,255,.82); backdrop-filter: blur(14px); position: sticky; top: 0; z-index: 20; box-shadow: var(--shadow-sm); }
   .header-inner { max-width: 1020px; margin: 0 auto; display: flex; align-items: center; gap: 14px; padding: 14px 16px 8px; flex-wrap: wrap; }
   .logo { font-size: 26px; font-weight: 800; letter-spacing: -1px; cursor: pointer;
           background: linear-gradient(90deg, var(--accent), var(--accent-2));
@@ -92,14 +70,10 @@
   .header-right { color: var(--text); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
   #header-name { font-weight: 700; }
   nav { max-width: 1020px; margin: 0 auto; display: flex; gap: 6px; padding: 4px 12px 12px; overflow-x: auto; }
-  nav button {
-    background: #f0f1f7; color: var(--muted); border: none; padding: 9px 18px; border-radius: 99px;
-    cursor: pointer; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap; transition: .18s;
-  }
+  nav button { background: #f0f1f7; color: var(--muted); border: none; padding: 9px 18px; border-radius: 99px; cursor: pointer; font-size: 14px; font-weight: 700; font-family: inherit; white-space: nowrap; transition: .18s; }
   nav button.active { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 6px 18px rgba(99,102,241,.35); }
   nav button:hover:not(.active) { background: #e5e7f2; color: var(--text); }
 
-  /* ---------- Контент ---------- */
   main { max-width: 1020px; margin: 0 auto; padding: 20px 16px 40px; }
   .card { background: var(--card); border-radius: var(--r-lg); padding: 20px; margin-bottom: 18px; box-shadow: var(--shadow-sm); }
   .btn-blue {
@@ -115,7 +89,6 @@
   .btn-del:hover { background: #fddddd; }
   h2, h3 { letter-spacing: -.4px; }
 
-  /* ---------- Аватары ---------- */
   .avatar { color: #fff; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 800; flex-shrink: 0; overflow: hidden; }
   .avatar img { width: 100%; height: 100%; object-fit: cover; }
   .av-24 { width: 26px; height: 26px; font-size: 12px; }
@@ -129,20 +102,15 @@
   }
   .avatar-center { display: flex; justify-content: center; margin-bottom: 12px; }
 
-  /* ---------- Composer ---------- */
   #post-text, #gpost-text { width: 100%; min-height: 84px; border: 1.5px solid #e6e8f0; border-radius: 16px; padding: 14px 16px; font: inherit; resize: vertical; background: #fafbfe; }
   #post-text:focus, #gpost-text:focus { outline: none; border-color: var(--accent); background: #fff; }
   .composer-row { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   .spacer { flex: 1; }
   .post-photo-preview { max-width: 200px; max-height: 130px; border-radius: 14px; margin-top: 10px; display: block; }
-  .media-chip {
-    display: inline-flex; align-items: center; gap: 8px; margin-top: 10px;
-    background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 600;
-  }
+  .media-chip { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 8px 16px; font-size: 13px; font-weight: 600; }
   .media-chip .chip-x { cursor: pointer; font-weight: 800; }
   .media-chip .chip-x:hover { color: var(--danger); }
 
-  /* ---------- Истории ---------- */
   .stories-row { display: flex; gap: 12px; overflow-x: auto; padding: 4px 4px 14px; margin-bottom: 16px; }
   .story-item {
     width: 116px; height: 168px; border-radius: 20px; color: #fff; display: flex; align-items: flex-end; padding: 12px;
@@ -160,14 +128,12 @@
   .g5 { background: linear-gradient(135deg,#0ea5e9,#38bdf8); }
   .story-preview { width: 100%; max-height: 320px; object-fit: contain; border-radius: 16px; margin-bottom: 12px; background: #000; }
 
-  /* ---------- Просмотр истории ---------- */
   #story-viewer { position: fixed; inset: 0; z-index: 150; cursor: pointer; background: rgba(0,0,0,.94); backdrop-filter: blur(6px); }
   #story-content { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; gap: 14px; }
   #story-img { max-width: 94%; max-height: 76%; border-radius: 20px; object-fit: contain; }
   #story-caption-view { color: #fff; font-size: 22px; font-weight: 800; text-align: center; max-width: 90%; word-break: break-word; }
   .story-del { position: absolute; top: 18px; right: 18px; z-index: 160; background: rgba(255,255,255,.15); backdrop-filter: blur(8px); color: #fff; border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 9px 18px; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 600; }
 
-  /* ---------- Посты ---------- */
   .post-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
   .post-time { color: var(--muted); font-size: 12.5px; }
   .post-text { margin: 4px 0 8px; white-space: pre-wrap; word-break: break-word; }
@@ -189,10 +155,8 @@
   .comment-input-row input { flex: 1; padding: 10px 16px; border: 1.5px solid #e6e8f0; border-radius: 99px; font-family: inherit; font-size: 13.5px; background: #fafbfe; }
   .comment-input-row input:focus { outline: none; border-color: var(--accent); background: #fff; }
 
-  /* ---------- Галочка (как на фото: синий медальон) ---------- */
   .vcheck { margin-left: 5px; vertical-align: middle; cursor: pointer; flex-shrink: 0; }
 
-  /* ---------- Модалки ---------- */
   .modal-overlay { position: fixed; inset: 0; background: rgba(15,15,30,.6); backdrop-filter: blur(8px); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
   .modal-window { background: #fff; border-radius: 28px; padding: 34px 26px; width: 100%; max-width: 420px; text-align: center; position: relative; box-shadow: 0 30px 90px rgba(0,0,0,.4); max-height: 92vh; overflow-y: auto; }
   .modal-check-icon { display: flex; align-items: center; justify-content: center; margin: 0 auto 18px; }
@@ -201,12 +165,10 @@
   .close-modal { position: absolute; top: 14px; right: 18px; color: var(--muted); font-size: 26px; cursor: pointer; background: none; border: none; font-family: inherit; }
   .close-modal:hover { color: var(--text); }
 
-  /* БАН: окно блокировки */
   #ban-modal .modal-window { border: 3px solid var(--danger); }
   .ban-icon { width: 74px; height: 74px; border-radius: 50%; background: linear-gradient(135deg,#ef4444,#dc2626); color: #fff;
               display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: 800; margin: 0 auto 18px; box-shadow: 0 12px 30px rgba(239,68,68,.4); }
 
-  /* ---------- Сообщения ---------- */
   .messages-wrap { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
   .dialog-row { padding: 12px 10px; cursor: pointer; border-radius: 16px; display: flex; gap: 10px; align-items: center; transition: .15s; }
   .dialog-row:hover, .dialog-row.active { background: var(--accent-soft); }
@@ -226,14 +188,10 @@
   .chat-input-row { display: flex; gap: 8px; margin-top: 12px; align-items: center; }
   .chat-input-row input { flex: 1; padding: 12px 18px; border: 1.5px solid #e6e8f0; border-radius: 99px; font-family: inherit; font-size: 14px; background: #fafbfe; }
   .chat-input-row input:focus { outline: none; border-color: var(--accent); background: #fff; }
-  .ico-btn {
-    background: #f0f1f7; border: none; border-radius: 50%; width: 44px; height: 44px;
-    cursor: pointer; font-size: 17px; flex-shrink: 0; transition: .18s; display: flex; align-items: center; justify-content: center;
-  }
+  .ico-btn { background: #f0f1f7; border: none; border-radius: 50%; width: 44px; height: 44px; cursor: pointer; font-size: 17px; flex-shrink: 0; transition: .18s; display: flex; align-items: center; justify-content: center; }
   .ico-btn:hover { background: var(--accent-soft); }
   .ico-btn.recording { background: var(--danger); color: #fff; }
 
-  /* ---------- Группы ---------- */
   .group-row { display: flex; gap: 12px; align-items: center; padding: 12px 8px; border-radius: 16px; cursor: default; flex-wrap: wrap; transition: .15s; }
   .group-row:hover { background: #f8f9fe; }
   .group-info { flex: 1; min-width: 160px; }
@@ -248,18 +206,17 @@
   .member-row { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid #f6f7fb; flex-wrap: wrap; }
   .member-row:last-child { border-bottom: none; }
 
-  /* ---------- Админка ---------- */
   .admin-tabs { display: flex; gap: 6px; margin-bottom: 16px; }
   .admin-tabs button { flex: 1; padding: 11px; border: none; background: #f0f1f7; font-weight: 700; cursor: pointer; color: var(--muted); font-size: 13px; border-radius: 99px; font-family: inherit; transition: .18s; }
   .admin-tabs button.active { background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; }
   .admin-row { display: flex; justify-content: space-between; gap: 10px; padding: 12px 6px; border-bottom: 1px solid #f6f7fb; flex-wrap: wrap; align-items: center; }
   .admin-row:last-child { border-bottom: none; }
-  .tag-banned, .tag-admin { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; font-weight: 700; }
+  .tag-banned, .tag-admin, .tag-blocked { font-size: 11px; padding: 3px 10px; border-radius: 99px; margin-left: 6px; font-weight: 700; }
   .tag-banned { background: #feecec; color: var(--danger); }
   .tag-admin { background: var(--accent-soft); color: var(--accent); }
+  .tag-blocked { background: #feecec; color: var(--danger); }
   .admin-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 
-  /* ---------- Футер ---------- */
   footer { max-width: 1020px; margin: 0 auto; padding: 20px 16px 40px; text-align: center; color: var(--muted); }
   .kolgram-btn { display: inline-block; background: linear-gradient(90deg, var(--accent), var(--accent-2)); color: #fff; padding: 12px 28px; border-radius: 99px; text-decoration: none; font-weight: 700; margin: 10px 6px 0; box-shadow: 0 8px 24px rgba(99,102,241,.35); }
   .kolgram-btn:hover { transform: translateY(-1px); }
@@ -350,7 +307,7 @@
         <h3 style="margin-bottom:12px">Создать</h3>
         <select id="gr-type" class="settings-input">
           <option value="group">Группа (пишут все участники)</option>
-          <option value="channel">Канал (пишет только владелец и админы)</option>
+          <option value="channel">Канал (пишет владелец и админы)</option>
         </select>
         <input id="gr-name" class="settings-input" placeholder="Название">
         <input id="gr-desc" class="settings-input" placeholder="Описание (необязательно)">
@@ -500,16 +457,17 @@ let PENDING_STORY = '';
 let CURRENT_GROUP = null;
 let ADMIN_TAB = 'users';
 let PENDING_POST_PHOTO = '';
-let PENDING_POST_VIDEO = null;   // { name, size, dataUrl }
+let PENDING_POST_VIDEO = null;
 let PENDING_MSG_PHOTO = '';
-let PENDING_MSG_VIDEO = null;    // { name, size, dataUrl }
+let PENDING_MSG_VIDEO = null;
 let GROUP_POST_PHOTO = '';
+let GROUP_POST_VIDEO = null;
 let RECORDER = null;
 let REC_CHUNKS = [];
 let currentView = 'feed';
 let searchTimer = null;
 
-const MAX_VIDEO_BYTES = 300 * 1024 * 1024; // 300 МБ
+const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 
 function esc(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -520,7 +478,6 @@ function fmtSize(bytes) {
   return bytes + ' Б';
 }
 
-// БАН: если сервер ответил banned:true — окно бана и выкидывание
 async function api(path, opts = {}) {
   const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
                  headers: { 'x-token': TOKEN } };
@@ -537,9 +494,7 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ============================================================
 // Фото: сжатие с фолбэком на исходник
-// ============================================================
 function readImageFile(file, maxSide, quality) {
   return new Promise(resolve => {
     if (!file) { resolve(''); return; }
@@ -575,9 +530,7 @@ function readImageFile(file, maxSide, quality) {
   });
 }
 
-// ============================================================
 // ВИДЕО: читаем файл как data-URL, проверяем лимит 300 МБ
-// ============================================================
 function readVideoFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) { resolve(null); return; }
@@ -599,7 +552,7 @@ function readVideoFile(file) {
   });
 }
 
-// ---------- ГАЛОЧКА: синий медальон с белой галочкой, только у verified ----------
+// ГАЛОЧКА: синий медальон с белой галочкой
 function checkSvg(size) {
   return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
          ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
@@ -611,7 +564,7 @@ function vBadge(u) {
   return u && u.verified ? checkSvg(15) : '';
 }
 
-// ---------- аватары ----------
+// аватары
 function avatarHtml(user, size, clickCall) {
   const cls = 'avatar av-' + size;
   const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
@@ -681,7 +634,7 @@ $('group-avatar-input').addEventListener('change', async e => {
   input.value = '';
 });
 
-// ---------- истории ----------
+// истории
 function pickStory() {
   const inp = $('story-input');
   inp.value = '';
@@ -725,14 +678,14 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// ---------- окно верификации ----------
+// окно верификации
 function openVerifyModal(e) {
   if (e) e.stopPropagation();
   $('verify-modal').classList.remove('hidden');
 }
 function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
-// ---------- БАН: окно блокировки ----------
+// БАН
 function showBanScreen() {
   TOKEN = '';
   ME = null;
@@ -743,7 +696,7 @@ function showBanScreen() {
 }
 function closeBanModal() { $('ban-modal').classList.add('hidden'); }
 
-// ---------- авторизация ----------
+// авторизация
 function switchAuthTab(tab) {
   $('tab-login').classList.toggle('active', tab === 'login');
   $('tab-register').classList.toggle('active', tab === 'register');
@@ -815,7 +768,7 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
-// ---------- лента ----------
+// лента
 async function loadFeed() {
   const data = await api('/api/feed');
   LAST_FEED = data.stories;
@@ -862,7 +815,7 @@ async function deleteCurrentStory(e) {
   loadFeed();
 }
 
-// ---------- посты (теперь с видео) ----------
+// посты
 function renderPost(p) {
   const commentsHtml = p.comments.map(c =>
     '<div class="comment">' + avatarHtml(c.author, 24) +
@@ -897,7 +850,6 @@ function pickPostPhoto() {
   inp.value = '';
   inp.click();
 }
-// ВИДЕО в пост
 function pickPostVideo() {
   const inp = $('post-video-input');
   inp.value = '';
@@ -906,9 +858,9 @@ function pickPostVideo() {
 
 function renderPostMediaZone() {
   let html = '';
-  if (PENDING_POST_PHOTO) html += '<img id="post-photo-preview" class="post-photo-preview" src="' + PENDING_POST_PHOTO + '" alt=""><br>';
-  if (PENDING_POST_VIDEO) html += '<span class="media-chip">🎬 ' + esc(PENDING_POST_VIDEO.name) + ' (' + fmtSize(PENDING_POST_VIDEO.size) + ') <span class="chip-x" onclick="clearPostVideo()">✕</span></span><br>';
-  if (PENDING_POST_PHOTO) html += '<span class="media-chip">🖼 фото <span class="chip-x" onclick="clearPostPhoto()">✕</span></span>';
+  if (PENDING_POST_PHOTO) html += '<img class="post-photo-preview" src="' + PENDING_POST_PHOTO + '" alt=""> ';
+  if (PENDING_POST_VIDEO) html += '<span class="media-chip">🎬 ' + esc(PENDING_POST_VIDEO.name) + ' (' + fmtSize(PENDING_POST_VIDEO.size) + ') <span class="chip-x" onclick="clearPostVideo()">✕</span></span>';
+  if (PENDING_POST_PHOTO) html += ' <span class="media-chip">🖼 фото <span class="chip-x" onclick="clearPostPhoto()">✕</span></span>';
   $('post-media-zone').innerHTML = html;
 }
 
@@ -927,9 +879,7 @@ $('post-video-input').addEventListener('change', async e => {
   try {
     PENDING_POST_VIDEO = await readVideoFile(f);
     renderPostMediaZone();
-  } catch (err) {
-    alert(err.message);
-  }
+  } catch (err) { alert(err.message); }
   e.target.value = '';
 });
 function clearPostPhoto() { PENDING_POST_PHOTO = ''; renderPostMediaZone(); }
@@ -993,12 +943,11 @@ function toggleComments(id) {
   box.style.display = box.style.display === 'none' ? '' : 'none';
 }
 
-// ---------- группы и каналы ----------
+// группы и каналы
 function renderGroupRow(g) {
   return '<div class="group-row">' +
     avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40) +
     '<div class="group-info">' +
-    // КЛИК ПО НАЗВАНИЮ открывает группу — там кнопка «Передать админку»
     '<span class="link" onclick="openGroup(\'' + g.id + '\')">' + esc(g.name) + '</span>' + vBadge(g) +
     '<span class="tag-type">' + (g.type === 'channel' ? 'Канал' : 'Группа') + '</span>' +
     '<div class="group-desc">' + esc(g.description) + '</div>' +
@@ -1056,7 +1005,6 @@ async function loadGroup() {
     composerHtml = '<div class="card muted">' + (isChannel ? 'Подпишитесь, чтобы видеть новые публикации.' : 'Вступите в группу, чтобы писать посты.') + '</div>';
   }
 
-  // Блок участников с управлением админами
   let membersHtml = '';
   if (data.memberInfos && data.memberInfos.length) {
     membersHtml = '<div class="card"><h3 style="margin-bottom:8px">Участники</h3>' +
@@ -1082,10 +1030,9 @@ async function loadGroup() {
     '<div>' +
     '<h2>' + esc(g.name) + vBadge(g) +
     (g.canManage && !g.blocked ? ' <button type="button" class="btn-gray" style="font-size:11px;padding:5px 14px;vertical-align:middle" onclick="renameGroup(\'' + g.id + '\')">✎ Переименовать</button>' : '') +
-    (g.blocked ? ' <span class="tag-banned">заблокирован(а)</span>' : '') + '</h2>' +
+    (g.blocked ? ' <span class="tag-blocked">заблокирован(а)</span>' : '') + '</h2>' +
     '<div class="member-count">' + (isChannel ? 'Подписчиков' : 'Участников') + ': ' + g.members +
     ' · Владелец: <span class="link" onclick="openProfile(\'' + esc(data.ownerInfo.login) + '\')">' + esc(data.ownerInfo.name) + '</span>' + vBadge(data.ownerInfo) + '</div>' +
-    // КНОПКА «ПЕРЕДАТЬ АДМИНКУ» — то, что просили: у названия группы
     (g.canManage && !g.blocked ? '<div style="margin-top:10px"><button type="button" class="btn-blue" style="font-size:13px;padding:9px 20px" onclick="transferAdminPrompt(\'' + g.id + '\')">👑 Передать админку</button></div>' : '') +
     '<div class="profile-bio">' + (esc(g.description) || '<i>Без описания</i>') + '</div>' +
     (!g.blocked ? '<div style="margin-top:10px"><button type="button" class="btn-gray" onclick="toggleJoin(\'' + g.id + '\')">' +
@@ -1123,15 +1070,15 @@ async function loadGroup() {
 }
 
 function renderGroupMediaZone() {
-  let html = '';
-  if (GROUP_POST_PHOTO) html += '<img id="gpost-photo-preview" class="post-photo-preview" src="' + GROUP_POST_PHOTO + '" alt=""><br>';
-  if (GROUP_POST_VIDEO) html += '<span class="media-chip">🎬 ' + esc(GROUP_POST_VIDEO.name) + ' (' + fmtSize(GROUP_POST_VIDEO.size) + ') <span class="chip-x" onclick="clearGroupVideo()">✕</span></span><br>';
-  if (GROUP_POST_PHOTO) html += '<span class="media-chip">🖼 фото <span class="chip-x" onclick="clearGroupPhoto()">✕</span></span>';
   const zone = $('gpost-media-zone');
-  if (zone) zone.innerHTML = html;
+  if (!zone) return;
+  let html = '';
+  if (GROUP_POST_PHOTO) html += '<img class="post-photo-preview" src="' + GROUP_POST_PHOTO + '" alt=""> ';
+  if (GROUP_POST_VIDEO) html += '<span class="media-chip">🎬 ' + esc(GROUP_POST_VIDEO.name) + ' (' + fmtSize(GROUP_POST_VIDEO.size) + ') <span class="chip-x" onclick="clearGroupVideo()">✕</span></span>';
+  if (GROUP_POST_PHOTO) html += ' <span class="media-chip">🖼 фото <span class="chip-x" onclick="clearGroupPhoto()">✕</span></span>';
+  zone.innerHTML = html;
 }
 
-// АДМИНКА: диалог «передать админку» — ввод логина участника
 async function transferAdminPrompt(id) {
   const data = await api('/api/group/' + id);
   const names = (data.memberInfos || [])
@@ -1149,10 +1096,9 @@ async function transferAdminPrompt(id) {
   } catch (err) { alert(err.message); }
 }
 
-// АДМИНКА: назначить/снять админа прямо из списка участников
 async function promoteAdmin(id, login) {
   try {
-    const res = await api('/api/group/' + id + '/promote', { body: { login } });
+    await api('/api/group/' + id + '/promote', { body: { login } });
     loadGroup();
   } catch (err) { alert(err.message); }
 }
@@ -1182,7 +1128,6 @@ function pickGroupPhoto() {
   inp.value = '';
   inp.click();
 }
-// ВИДЕО в пост группы
 function pickGroupVideo() {
   const inp = $('gpost-video-input');
   if (!inp) return;
@@ -1208,11 +1153,12 @@ async function addGroupPost(id) {
     if (input) input.value = '';
     GROUP_POST_PHOTO = '';
     GROUP_POST_VIDEO = null;
+    renderGroupMediaZone();
     loadGroup();
   } catch (err) { alert(err.message); }
 }
 
-// ---------- сообщения ----------
+// сообщения
 async function loadDialogs() {
   const data = await api('/api/messages');
   $('dialogs-list').innerHTML = data.dialogs.length
@@ -1221,7 +1167,7 @@ async function loadDialogs() {
       avatarHtml(d.partnerInfo, 24) +
       '<div style="flex:1;min-width:0">' +
       '<div><span class="link">' + esc(d.partnerInfo.name) + '</span>' + vBadge(d.partnerInfo) + '</div>' +
-      '<div class="d-text">' + (d.fromMe ? 'Вы: ' : '') + esc(d.text || (d.text === '' && d.photo ? '📷 Фото' : 'Вложение')) + ' · ' + fmtTime(d.time) + '</div>' +
+      '<div class="d-text">' + (d.fromMe ? 'Вы: ' : '') + (d.text || 'Вложение') + ' · ' + fmtTime(d.time) + '</div>' +
       '</div>' +
       (d.unread ? '<span class="unread-badge">' + d.unread + '</span>' : '') +
       '</div>'
@@ -1285,7 +1231,6 @@ function pickMsgPhoto() {
   inp.value = '';
   inp.click();
 }
-// ВИДЕО в личку
 function pickMsgVideo() {
   const inp = $('msg-video-input');
   inp.value = '';
@@ -1294,7 +1239,7 @@ function pickMsgVideo() {
 
 function renderMsgMediaZone() {
   let html = '';
-  if (PENDING_MSG_PHOTO) html += '<img id="msg-photo-preview" class="post-photo-preview" src="' + PENDING_MSG_PHOTO + '" alt=""> ';
+  if (PENDING_MSG_PHOTO) html += '<img class="post-photo-preview" src="' + PENDING_MSG_PHOTO + '" alt=""> ';
   if (PENDING_MSG_VIDEO) html += '<span class="media-chip">🎬 ' + esc(PENDING_MSG_VIDEO.name) + ' (' + fmtSize(PENDING_MSG_VIDEO.size) + ') <span class="chip-x" onclick="clearMsgVideo()">✕</span></span>';
   if (PENDING_MSG_PHOTO) html += ' <span class="media-chip">🖼 фото <span class="chip-x" onclick="clearMsgPhoto()">✕</span></span>';
   $('msg-media-zone').innerHTML = html;
@@ -1343,7 +1288,7 @@ $('msg-video-input').addEventListener('change', async e => {
 function clearMsgPhoto() { PENDING_MSG_PHOTO = ''; renderMsgMediaZone(); }
 function clearMsgVideo() { PENDING_MSG_VIDEO = null; renderMsgMediaZone(); }
 
-// ---------- голосовые ----------
+// голосовые
 async function toggleRecording() {
   if (RECORDER) { RECORDER.stop(); return; }
   if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
@@ -1379,7 +1324,7 @@ async function toggleRecording() {
 $('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
 setInterval(() => { if (currentView === 'messages' && CHAT_WITH) loadChat(); }, 5000);
 
-// ---------- профиль ----------
+// профиль
 function openProfile(login) {
   PROFILE_LOGIN = login;
   showView('profile');
@@ -1403,7 +1348,7 @@ async function loadProfile(login) {
     (data.posts.map(renderPost).join('') || '<div class="card muted">Постов пока нет</div>');
 }
 
-// ---------- настройки ----------
+// настройки
 function fillSettings() {
   $('set-name').value = ME.name || '';
   $('set-bio').value = ME.bio || '';
@@ -1433,7 +1378,7 @@ async function changePassword() {
   setTimeout(() => { $('pw-msg').textContent = ''; }, 3000);
 }
 
-// ---------- админка ----------
+// админка
 function switchAdminTab(tab) {
   ADMIN_TAB = tab;
   $('atab-users').classList.toggle('active', tab === 'users');
@@ -1475,7 +1420,7 @@ async function loadAdminEntities(kind, boxId) {
       avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 24) +
       '<div><span class="link" onclick="openGroup(\'' + g.id + '\')">' + esc(g.name) + '</span>' + vBadge(g) +
       ' <span class="muted">владелец: @' + esc(g.owner) + '</span>' +
-      (g.blocked ? '<span class="tag-banned">заблокирован(а)</span>' : '') +
+      (g.blocked ? '<span class="tag-blocked">заблокирован(а)</span>' : '') +
       '</div></div>' +
       '<div class="admin-actions">' +
       '<button type="button" class="btn-gray" onclick="adminGroupAction(\'block\',\'' + g.id + '\',\'' + boxId + '\')">' + (g.blocked ? 'Разблокировать' : 'Заблокировать') + '</button>' +
@@ -1502,7 +1447,7 @@ async function adminGroupAction(type, id, boxId) {
   } catch (err) { alert(err.message); }
 }
 
-// ---------- поиск: люди + группы + каналы ----------
+// поиск
 $('search-input').addEventListener('input', e => {
   clearTimeout(searchTimer);
   const q = e.target.value.trim();
@@ -1539,7 +1484,7 @@ async function doSearch(q) {
     : '<div class="muted">Каналов не найдено</div>';
 }
 
-// ---------- утилиты ----------
+// утилиты
 function fmtTime(t) {
   const d = new Date(t), now = new Date();
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -1547,7 +1492,7 @@ function fmtTime(t) {
   return d.toLocaleDateString('ru-RU') + ' в ' + hm;
 }
 
-// ---------- старт ----------
+// старт
 window.addEventListener('DOMContentLoaded', async () => {
   $('modal-check-icon').innerHTML = checkSvg(70);
   if (TOKEN) {
@@ -1563,7 +1508,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-// БАН: фоновая проверка каждые 10 секунд
+// фоновая проверка бана каждые 10 секунд
 setInterval(async () => {
   if (!TOKEN) return;
   try { await api('/api/me'); } catch (e) { /* окно бана уже показано внутри api() */ }
