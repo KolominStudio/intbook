@@ -12,6 +12,10 @@
   .link:hover { text-decoration: underline; }
   .muted { color: #8a8d91; }
 
+  #js-err-banner { position: fixed; bottom: 10px; left: 10px; z-index: 9999; background: #b02a37; color: #fff;
+                   padding: 10px 14px; border-radius: 6px; font-size: 12px; max-width: 90vw; word-break: break-word;
+                   box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+
   .file-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
 
   #auth-screen { min-height: 100vh; background: linear-gradient(#3b5998, #2d4373); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; }
@@ -105,7 +109,6 @@
   .close-modal { position: absolute; top: 10px; right: 16px; color: #888; font-size: 24px; cursor: pointer; }
   .close-modal:hover { color: #fff; }
 
-  /* БАН: окно блокировки — красный крестик в круге */
   #ban-modal .modal-window { border-color: #b02a37; }
   .ban-icon { width: 70px; height: 70px; border-radius: 50%; background: #b02a37; color: #fff;
               display: flex; align-items: center; justify-content: center;
@@ -150,7 +153,7 @@
   .admin-tabs button { flex: 1; padding: 10px; border: none; background: #f5f6f7; font-weight: bold; cursor: pointer; color: #4b4f56; font-size: 13px; }
   .admin-tabs button.active { background: #4267b2; color: #fff; }
   .admin-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #f0f2f5; flex-wrap: wrap; align-items: center; }
-  .tag-banned, .tag-admin, .tag-blocked { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
+  .tag-banned, .tag-blocked { font-size: 11px; padding: 2px 6px; border-radius: 3px; margin-left: 6px; }
   .tag-banned { background: #fdeef0; color: #b02a37; }
   .tag-admin { background: #e7f0ff; color: #365899; }
   .tag-blocked { background: #fdeef0; color: #b02a37; }
@@ -171,6 +174,17 @@
 </head>
 <body>
 
+<div id="js-err-banner" style="display:none"></div>
+
+<script>
+// Плашка ошибок: вместо молчаливого сбоя покажем текст и номер строки
+window.addEventListener('error', function(e){
+  var b = document.getElementById('js-err-banner');
+  if (b) { b.style.display = 'block';
+    b.textContent = 'Ошибка скрипта: ' + (e.message || e.type) + (e.lineno ? ' (строка ' + e.lineno + ')' : ''); }
+});
+</script>
+
 <div id="auth-screen">
   <div class="auth-logo">Интбук</div>
   <div class="auth-card">
@@ -178,13 +192,13 @@
       <button id="tab-login" class="active" onclick="switchAuthTab('login')">Вход</button>
       <button id="tab-register" onclick="switchAuthTab('register')">Регистрация</button>
     </div>
-    <form id="form-login">
+    <form id="form-login" onsubmit="event.preventDefault();doLogin();return false;">
       <input id="li-login" placeholder="Логин" autocomplete="username" required>
       <input id="li-pass" type="password" placeholder="Пароль" autocomplete="current-password" required>
       <div class="form-error" id="li-error"></div>
       <button class="btn-blue" type="submit" style="width:100%">Войти</button>
     </form>
-    <form id="form-register" style="display:none">
+    <form id="form-register" style="display:none" onsubmit="event.preventDefault();doRegister();return false;">
       <input id="rg-name" placeholder="Имя" required>
       <input id="rg-login" placeholder="Логин" required>
       <input id="rg-pass" type="password" placeholder="Пароль" required>
@@ -371,7 +385,6 @@
   </div>
 </div>
 
-<!-- БАН: окно блокировки, показывается забаненному пользователю -->
 <div id="ban-modal" class="modal-overlay hidden">
   <div class="modal-window">
     <div class="ban-icon">✕</div>
@@ -385,6 +398,7 @@
 <input type="file" id="group-avatar-input" accept="image/*" class="file-hidden">
 
 <script>
+'use strict';
 const $ = id => document.getElementById(id);
 let TOKEN = localStorage.getItem('intbook_token') || '';
 let ME = null;
@@ -406,7 +420,6 @@ let REC_CHUNKS = [];
 let currentView = 'feed';
 let searchTimer = null;
 
-// Видео: до 300 МБ на пост, групповой пост и личное сообщение
 const MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 
 function esc(s) {
@@ -419,7 +432,6 @@ function fmtSize(bytes) {
   return bytes + ' Б';
 }
 
-// БАН: если сервер ответил banned:true — показываем окно бана и выкидываем
 async function api(path, opts = {}) {
   const init = { method: opts.method || (opts.body !== undefined ? 'POST' : 'GET'),
                  headers: { 'x-token': TOKEN } };
@@ -427,7 +439,6 @@ async function api(path, opts = {}) {
   const res = await fetch(path, init);
   let data = {};
   try { data = await res.json(); } catch (e) {}
-  // БАН: перехват блокировки раньше любых других проверок
   if (res.status === 403 && data.banned) {
     showBanScreen();
     throw new Error(data.error || 'Аккаунт заблокирован администратором');
@@ -437,19 +448,13 @@ async function api(path, opts = {}) {
   return data;
 }
 
-// ============================================================
-// Чтение фото: никогда не роняем выбор. Сначала пробуем сжать,
-// при любой ошибке отдаём исходный файл как data-ссылку.
-// ============================================================
 function readImageFile(file, maxSide, quality) {
   return new Promise(resolve => {
     if (!file) { resolve(''); return; }
-
     const reader = new FileReader();
     reader.onload = () => {
       const dataUrl = reader.result;
       if (typeof dataUrl !== 'string' || !dataUrl) { resolve(''); return; }
-
       try {
         const objUrl = URL.createObjectURL(file);
         const img = new Image();
@@ -483,7 +488,6 @@ function readImageFile(file, maxSide, quality) {
   });
 }
 
-// Чтение видео без сжатия: до 300 МБ, контроль размера до отправки
 function readVideoFile(file) {
   return new Promise((resolve, reject) => {
     if (!file) { resolve(null); return; }
@@ -505,7 +509,6 @@ function readVideoFile(file) {
   });
 }
 
-// ---------- ГАЛОЧКА: SVG, синяя везде, кликабельная, только у verified ----------
 function checkSvg(size) {
   return '<svg class="vcheck" viewBox="0 0 24 24" width="' + size + '" height="' + size + '"' +
          ' onclick="openVerifyModal(event)" title="Верифицированный профиль">' +
@@ -517,7 +520,6 @@ function vBadge(u) {
   return u && u.verified ? checkSvg(15) : '';
 }
 
-// ---------- аватары ----------
 function avatarHtml(user, size, clickCall) {
   const cls = 'avatar av-' + size;
   const inner = user.avatar ? '<img src="' + user.avatar + '" alt="">' : esc((user.name || '?')[0].toUpperCase());
@@ -588,7 +590,6 @@ $('group-avatar-input').addEventListener('change', async e => {
   input.value = '';
 });
 
-// ---------- истории ----------
 function pickStory() {
   const inp = $('story-input');
   inp.value = '';
@@ -635,15 +636,12 @@ function cancelStory() {
   $('story-modal').classList.add('hidden');
 }
 
-// ---------- окно верификации ----------
 function openVerifyModal(e) {
   if (e) e.stopPropagation();
   $('verify-modal').classList.remove('hidden');
 }
 function closeVerifyModal() { $('verify-modal').classList.add('hidden'); }
 
-// ---------- БАН: окно блокировки ----------
-// Выкидывает пользователя на экран входа и показывает красное окно бана
 function showBanScreen() {
   TOKEN = '';
   ME = null;
@@ -654,7 +652,6 @@ function showBanScreen() {
 }
 function closeBanModal() { $('ban-modal').classList.add('hidden'); }
 
-// ---------- авторизация ----------
 function switchAuthTab(tab) {
   $('tab-login').classList.toggle('active', tab === 'login');
   $('tab-register').classList.toggle('active', tab === 'register');
@@ -663,23 +660,25 @@ function switchAuthTab(tab) {
   $('li-error').textContent = '';
   $('rg-error').textContent = '';
 }
-$('form-login').addEventListener('submit', async e => {
-  e.preventDefault();
+
+// Вход и регистрация вызываются из onsubmit формы — перезагрузка невозможна
+window.doLogin = async function() {
+  $('li-error').textContent = '';
   try {
     const data = await api('/api/login', { body: { login: $('li-login').value, password: $('li-pass').value } });
     finishAuth(data);
   } catch (err) {
-    // api() при бан-ответе сам показал окно бана; сюда попадает только обычная ошибка
     $('li-error').textContent = err.message;
   }
-});
-$('form-register').addEventListener('submit', async e => {
-  e.preventDefault();
+};
+
+window.doRegister = async function() {
+  $('rg-error').textContent = '';
   try {
     const data = await api('/api/register', { body: { name: $('rg-name').value, login: $('rg-login').value, password: $('rg-pass').value } });
     finishAuth(data);
   } catch (err) { $('rg-error').textContent = err.message; }
-});
+};
 
 function finishAuth(data) {
   TOKEN = data.token;
@@ -729,7 +728,6 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
-// ---------- лента ----------
 async function loadFeed() {
   const data = await api('/api/feed');
   LAST_FEED = data.stories;
@@ -912,7 +910,6 @@ function toggleComments(id) {
   box.style.display = box.style.display === 'none' ? '' : 'none';
 }
 
-// ---------- группы и каналы ----------
 function renderGroupRow(g) {
   return '<div class="group-row">' +
     avatarHtml({ name: g.name, login: 'g' + g.id, avatar: g.avatar }, 40) +
@@ -958,7 +955,6 @@ async function loadGroup() {
   } else if (g.canPost) {
     composerHtml = '<div class="card">' +
       '<div id="gpost-media-zone"></div>' +
-      '<img id="gpost-photo-preview" class="post-photo-preview hidden" alt="">' +
       '<textarea id="gpost-text" placeholder="' + (isChannel ? 'Новая публикация в канале...' : 'Написать в группу...') + '"></textarea>' +
       '<div class="composer-row">' +
       '<button type="button" class="btn-gray" onclick="pickGroupPhoto()">🖼 Фото</button>' +
@@ -975,7 +971,6 @@ async function loadGroup() {
     composerHtml = '<div class="card muted">' + (isChannel ? 'Подпишитесь, чтобы видеть новые публикации.' : 'Вступите в группу, чтобы писать посты.') + '</div>';
   }
 
-  // Список участников: владелец может назначать/снимать админов кнопкой
   let membersHtml = '';
   if (data.memberInfos && data.memberInfos.length) {
     membersHtml = '<div class="card"><h3 style="margin-bottom:8px">Участники (' + data.memberInfos.length + ')</h3>' +
@@ -1050,7 +1045,6 @@ function renderGroupMediaZone() {
   zone.innerHTML = html;
 }
 
-// Передача админки: владелец вводит логин участника, назначение/снятие — переключатель
 async function transferAdminPrompt(id) {
   const data = await api('/api/group/' + id);
   const names = (data.memberInfos || [])
@@ -1064,11 +1058,10 @@ async function transferAdminPrompt(id) {
   try {
     const res = await api('/api/group/' + id + '/promote', { body: { login: clean } });
     loadGroup();
-    alert(res.isAdmin ? 'Админка передана @' + clean : 'Права админа у @' + clean сняты');
+    alert(res.isAdmin ? 'Админка передана @' + clean : 'Права админа у @' + clean + ' сняты');
   } catch (err) { alert(err.message); }
 }
 
-// Кнопка "Сделать админом / Снять админа" у каждого участника в списке
 async function promoteAdmin(id, login) {
   try {
     await api('/api/group/' + id + '/promote', { body: { login } });
@@ -1139,7 +1132,6 @@ async function addGroupPost(id) {
   } catch (err) { alert(err.message); }
 }
 
-// ---------- сообщения ----------
 async function loadDialogs() {
   const data = await api('/api/messages');
   $('dialogs-list').innerHTML = data.dialogs.length
@@ -1177,7 +1169,6 @@ async function loadChat() {
   if (data.messages.length) loadDialogs();
 }
 
-// Рендер одного сообщения с кнопкой удаления (своё — у всех, любое — у Тимофея)
 function renderMsg(msg) {
   const delBtn = msg.canDelete
     ? '<span class="msg-del" onclick="deleteMsg(\'' + msg.id + '\')" title="Удалить сообщение">✕</span>'
@@ -1191,7 +1182,6 @@ function renderMsg(msg) {
     '</div>';
 }
 
-// Удаление личного сообщения: свой — только своё, Тимофей — любое у всех
 async function deleteMsg(id) {
   if (!confirm('Удалить это сообщение?')) return;
   try {
@@ -1276,7 +1266,6 @@ function clearMsgVideo() {
   renderMsgMediaZone();
 }
 
-// ---------- голосовые ----------
 async function toggleRecording() {
   if (RECORDER) { RECORDER.stop(); return; }
   if (!CHAT_WITH) { alert('Сначала выберите диалог'); return; }
@@ -1312,7 +1301,6 @@ async function toggleRecording() {
 $('chat-input').addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
 setInterval(() => { if (currentView === 'messages' && CHAT_WITH) loadChat(); }, 5000);
 
-// ---------- профиль ----------
 function openProfile(login) {
   PROFILE_LOGIN = login;
   showView('profile');
@@ -1336,7 +1324,6 @@ async function loadProfile(login) {
     (data.posts.map(renderPost).join('') || '<div class="card muted">Постов пока нет</div>');
 }
 
-// ---------- настройки ----------
 function fillSettings() {
   $('set-name').value = ME.name || '';
   $('set-bio').value = ME.bio || '';
@@ -1366,7 +1353,6 @@ async function changePassword() {
   setTimeout(() => { $('pw-msg').textContent = ''; }, 3000);
 }
 
-// ---------- админка ----------
 function switchAdminTab(tab) {
   ADMIN_TAB = tab;
   $('atab-users').classList.toggle('active', tab === 'users');
@@ -1435,7 +1421,6 @@ async function adminGroupAction(type, id, boxId) {
   } catch (err) { alert(err.message); }
 }
 
-// ---------- поиск: люди + группы + каналы ----------
 $('search-input').addEventListener('input', e => {
   clearTimeout(searchTimer);
   const q = e.target.value.trim();
@@ -1472,7 +1457,6 @@ async function doSearch(q) {
     : '<div class="muted">Каналов не найдено</div>';
 }
 
-// ---------- утилиты ----------
 function fmtTime(t) {
   const d = new Date(t), now = new Date();
   const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -1480,7 +1464,6 @@ function fmtTime(t) {
   return d.toLocaleDateString('ru-RU') + ' в ' + hm;
 }
 
-// ---------- старт ----------
 window.addEventListener('DOMContentLoaded', async () => {
   $('modal-check-icon').innerHTML = checkSvg(70);
   if (TOKEN) {
@@ -1496,11 +1479,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-// БАН: фоновая проверка каждые 10 секунд — забаненный вылетает сразу,
-// даже если просто сидит и ничего не нажимает
 setInterval(async () => {
   if (!TOKEN) return;
-  try { await api('/api/me'); } catch (e) { /* окно бана уже показано внутри api() */ }
+  try { await api('/api/me'); } catch (e) { }
 }, 10000);
 </script>
 </body>
