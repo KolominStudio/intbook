@@ -11,9 +11,8 @@ const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
 const DAY = 24 * 60 * 60 * 1000;
 
-// Видео до 300 МБ; base64 раздувает данные примерно в 1.4 раза
+// Видео до 300 МБ; base64 раздувает файл примерно в 1.4 раза
 const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
-const BODY_LIMIT = 500 * 1024 * 1024;
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const uid = () => crypto.randomBytes(8).toString('hex');
@@ -29,14 +28,7 @@ let db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: 
 function loadDb() {
   try {
     const data = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
-    db = {
-      users: Array.isArray(data.users) ? data.users : [],
-      posts: Array.isArray(data.posts) ? data.posts : [],
-      stories: Array.isArray(data.stories) ? data.stories : [],
-      messages: Array.isArray(data.messages) ? data.messages : [],
-      groups: Array.isArray(data.groups) ? data.groups : [],
-      tokens: (data.tokens && typeof data.tokens === 'object') ? data.tokens : {}
-    };
+    db = { users: [], posts: [], stories: [], messages: [], groups: [], tokens: {}, ...data };
   } catch (e) { /* файла нет — создадим при первом сохранении */ }
 }
 
@@ -60,6 +52,7 @@ function ensureStartUsers() {
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
+  // Миграция старых групп: у всех должен быть массив админов
   for (const g of db.groups) {
     if (!Array.isArray(g.admins)) g.admins = [];
     if (!Array.isArray(g.members)) g.members = [];
@@ -68,7 +61,7 @@ function ensureStartUsers() {
     const now = Date.now();
     db.posts.push({
       id: uid(), author: 'Tim', groupId: '',
-      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, фото и видео, создавать группы и каналы.',
+      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, видео, создавать группы и каналы.',
       time: now, likes: ['yulia'], photo: '', video: '',
       comments: [{ id: uid(), author: 'yulia', text: 'Отличная соцсеть!', time: now }]
     });
@@ -76,6 +69,7 @@ function ensureStartUsers() {
   saveDb();
 }
 
+// БАН: аннулировать все токены заблокированного пользователя
 function revokeTokensOf(login) {
   for (const t of Object.keys(db.tokens)) {
     if (db.tokens[t] === login) delete db.tokens[t];
@@ -89,7 +83,9 @@ function findUser(login) {
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
 function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
-function isSuperAdmin(user) { return user && user.login === 'Tim'; }
+function isSuperAdmin(user) {
+  return user && user.login === 'Tim';
+}
 
 function postView(post, me) {
   const author = findUser(post.author) || { name: post.author, login: post.author, verified: false, avatar: '' };
@@ -110,7 +106,6 @@ function postView(post, me) {
     author: pub(author)
   };
 }
-
 function storiesView(me) {
   return activeStories().map(s => {
     const author = findUser(s.author) || { name: s.author, login: s.author, verified: false, avatar: '' };
@@ -118,7 +113,6 @@ function storiesView(me) {
              time: s.time, canDelete: s.author === me.login || me.admin, author: pub(author) };
   });
 }
-
 function groupView(g, me) {
   const isGroupAdmin = me ? (g.admins || []).includes(me.login) : false;
   return { id: g.id, type: g.type || 'group', name: g.name, description: g.description || '',
@@ -136,40 +130,26 @@ function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
 }
-
+// Лимит тела поднят для видео до 300 МБ в base64
 function readBody(req) {
   return new Promise(resolve => {
-    const chunks = [];
-    let size = 0;
-    let dead = false;
-    req.on('data', c => {
-      if (dead) return;
-      size += c.length;
-      if (size > BODY_LIMIT) { dead = true; req.destroy(); resolve({}); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => {
-      if (dead) return;
-      try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); }
-      catch (e) { resolve({}); }
-    });
-    req.on('error', () => { if (!dead) resolve({}); });
+    let data = '';
+    req.on('data', c => { data += c; if (data.length > 5e8) req.destroy(); });
+    req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
+    req.on('error', () => resolve({}));
   });
 }
-
 function authUser(req) {
   const t = req.headers['x-token'] || '';
   const login = db.tokens[t];
   if (!login) return null;
   return db.users.find(u => u.login === login) || null;
 }
-
 function issueToken(user) {
   const token = crypto.randomBytes(24).toString('hex');
   db.tokens[token] = user.login;
   return token;
 }
-
 function checkMedia(dataUrl, prefix, maxLen) {
   return typeof dataUrl === 'string' && dataUrl.startsWith(prefix) && dataUrl.length <= maxLen;
 }
@@ -197,6 +177,8 @@ const server = http.createServer(async (req, res) => {
     const body = await readBody(req);
     const me = authUser(req);
 
+    // БАН: заблокированному пользователю запрещены ВСЕ действия,
+    // его токен аннулируется, фронт получит флаг banned и покажет окно бана
     if (me && me.banned && !isSuperAdmin(me)) {
       revokeTokensOf(me.login);
       saveDb();
@@ -224,6 +206,7 @@ const server = http.createServer(async (req, res) => {
       const password = String(body.password || '');
       const user = findUser(login);
       if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
+      // БАН: при входе забаненным — сразу окно бана (фронт видит флаг banned)
       if (user.banned && !isSuperAdmin(user))
         return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
       if (typeof user.pass === 'string' && user.pass) {
@@ -315,7 +298,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { group: groupView(g, me) });
     }
 
-    // Назначить или снять админа группы/канала
+    // ---- назначить или снять админа группы/канала ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/promote$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -328,9 +311,10 @@ const server = http.createServer(async (req, res) => {
       const idx = g.admins.indexOf(target.login);
       if (idx === -1) g.admins.push(target.login); else g.admins.splice(idx, 1);
       saveDb();
-      return send(res, 200, { group: groupView(g, me), isAdmin: idx === -1 });
+      return send(res, 200, { isAdmin: idx === -1, group: groupView(g, me) });
     }
 
+    // ---- переименование группы/канала ----
     if (req.method === 'POST' && (m = p.match(/^\/api\/group\/([a-z0-9]+)\/rename$/))) {
       const g = findGroup(m[1]);
       if (!g) return send(res, 404, { error: 'Не найдено' });
@@ -444,6 +428,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // ---- поиск: люди + группы + каналы ----
     if (req.method === 'GET' && p === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().toLowerCase();
       if (!q) return send(res, 200, { users: [], groups: [] });
@@ -545,6 +530,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
+    // ---- удаление личного сообщения ----
+    // Свой может удалить только автор сообщения, Тимофей (Tim) — любое у всех.
     if (req.method === 'DELETE' && (m = p.match(/^\/api\/messages\/([a-z0-9]+)$/))) {
       const msgId = m[1];
       const msg = db.messages.find(x => x.id === msgId);
@@ -570,6 +557,7 @@ const server = http.createServer(async (req, res) => {
 
       const target = findUser(String(body.login || ''));
 
+      // БАН: при разбане/бане сбрасываем токены — забаненный вылетает сразу
       if (req.method === 'POST' && p === '/api/admin/ban') {
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
