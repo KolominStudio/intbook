@@ -9,10 +9,30 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 8080;
 const DB_FILE = path.join(__dirname, 'db.json');
+const UPLOAD_DIR = path.join(__dirname, 'uploads');
 const DAY = 24 * 60 * 60 * 1000;
 
-// Видео до 300 МБ; base64 раздувает файл примерно в 1.4 раза
+// Лимиты загрузки файлов (бинарно, без base64)
+const MAX_UPLOAD = { image: 12 * 1024 * 1024, video: 310 * 1024 * 1024, audio: 3 * 1024 * 1024 };
+// Лимит JSON-тела (медиа больше не идёт в JSON)
+const MAX_JSON = 4 * 1024 * 1024;
+// Для совместимости со старыми записями базы (data:URL в старых постах)
 const MAX_VIDEO_B64 = Math.floor(300 * 1024 * 1024 * 1.4);
+
+try { fs.mkdirSync(UPLOAD_DIR); } catch (e) {}
+
+const EXT_BY_MIME = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+  'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/x-matroska': 'mkv',
+  'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a',
+  'audio/aac': 'aac', 'audio/wav': 'wav', 'audio/x-wav': 'wav'
+};
+const MIME_BY_EXT = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+  mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska',
+  ogg: 'audio/ogg', mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav',
+  bin: 'application/octet-stream'
+};
 
 const sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 const uid = () => crypto.randomBytes(8).toString('hex');
@@ -52,7 +72,6 @@ function ensureStartUsers() {
       if (typeof u.avatar !== 'string') u.avatar = '';
     }
   }
-  // Миграция старых групп: у всех должен быть массив админов
   for (const g of db.groups) {
     if (!Array.isArray(g.admins)) g.admins = [];
     if (!Array.isArray(g.members)) g.members = [];
@@ -61,7 +80,7 @@ function ensureStartUsers() {
     const now = Date.now();
     db.posts.push({
       id: uid(), author: 'Tim', groupId: '',
-      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, видео, создавать группы и каналы.',
+      text: 'Добро пожаловать в Интбук! Здесь можно писать посты, выкладывать истории, фото и видео, создавать группы и каналы.',
       time: now, likes: ['yulia'], photo: '', video: '',
       comments: [{ id: uid(), author: 'yulia', text: 'Отличная соцсеть!', time: now }]
     });
@@ -69,7 +88,6 @@ function ensureStartUsers() {
   saveDb();
 }
 
-// БАН: аннулировать все токены заблокированного пользователя
 function revokeTokensOf(login) {
   for (const t of Object.keys(db.tokens)) {
     if (db.tokens[t] === login) delete db.tokens[t];
@@ -83,8 +101,15 @@ function findUser(login) {
   return db.users.find(u => u.login.toLowerCase() === l) || null;
 }
 function findGroup(id) { return db.groups.find(g => g.id === id) || null; }
-function isSuperAdmin(user) {
-  return user && user.login === 'Tim';
+function isSuperAdmin(user) { return user && user.login === 'Tim'; }
+
+// Проверка ссылки на медиа: новая (/media/...) или старая (data:URL из старой базы)
+function okMediaRef(s, type) {
+  if (typeof s !== 'string' || !s) return false;
+  if (s.startsWith('/media/')) return true;
+  if (type === 'image') return s.startsWith('data:image/') && s.length <= 900000;
+  if (type === 'video') return s.startsWith('data:video/') && s.length <= MAX_VIDEO_B64;
+  return false;
 }
 
 function postView(post, me) {
@@ -130,11 +155,10 @@ function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
   res.end(JSON.stringify(obj));
 }
-// Лимит тела поднят для видео до 300 МБ в base64
 function readBody(req) {
   return new Promise(resolve => {
     let data = '';
-    req.on('data', c => { data += c; if (data.length > 5e8) req.destroy(); });
+    req.on('data', c => { data += c; if (data.length > MAX_JSON) req.destroy(); });
     req.on('end', () => { try { resolve(data ? JSON.parse(data) : {}); } catch (e) { resolve({}); } });
     req.on('error', () => resolve({}));
   });
@@ -149,9 +173,6 @@ function issueToken(user) {
   const token = crypto.randomBytes(24).toString('hex');
   db.tokens[token] = user.login;
   return token;
-}
-function checkMedia(dataUrl, prefix, maxLen) {
-  return typeof dataUrl === 'string' && dataUrl.startsWith(prefix) && dataUrl.length <= maxLen;
 }
 
 const server = http.createServer(async (req, res) => {
@@ -172,13 +193,92 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ---- раздача загруженных файлов (с поддержкой перемотки видео) ----
+    if (req.method === 'GET' && p.startsWith('/media/')) {
+      const fname = p.slice('/media/'.length);
+      if (!/^[a-z0-9]+\.(jpg|jpeg|png|webp|gif|mp4|webm|mov|mkv|ogg|mp3|m4a|aac|wav|bin)$/.test(fname)) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Файл не найден');
+        return;
+      }
+      const fp = path.join(UPLOAD_DIR, fname);
+      let stat;
+      try { stat = fs.statSync(fp); }
+      catch (e) {
+        res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+        res.end('Файл не найден');
+        return;
+      }
+      const mime = MIME_BY_EXT[fname.split('.').pop()] || 'application/octet-stream';
+      res.setHeader('Accept-Ranges', 'bytes');
+      res.setHeader('Cache-Control', 'public, max-age=31536000');
+      const range = req.headers['range'];
+      if (range) {
+        const mm = /bytes=(\d*)-(\d*)/.exec(range);
+        let start = mm && mm[1] ? parseInt(mm[1], 10) : 0;
+        let end = mm && mm[2] ? parseInt(mm[2], 10) : stat.size - 1;
+        if (isNaN(start) || start > end || start >= stat.size) {
+          res.writeHead(416, { 'Content-Range': 'bytes */' + stat.size });
+          res.end();
+          return;
+        }
+        end = Math.min(end, stat.size - 1);
+        res.writeHead(206, { 'Content-Range': 'bytes ' + start + '-' + end + '/' + stat.size,
+                             'Content-Length': end - start + 1, 'Content-Type': mime });
+        fs.createReadStream(fp, { start, end }).pipe(res);
+      } else {
+        res.writeHead(200, { 'Content-Length': stat.size, 'Content-Type': mime });
+        fs.createReadStream(fp).pipe(res);
+      }
+      return;
+    }
+
+    // ---- загрузка файлов: бинарное тело, потоковая запись на диск ----
+    if (req.method === 'POST' && p === '/api/upload') {
+      const me = authUser(req);
+      if (!me) return send(res, 401, { error: 'Войдите в аккаунт' });
+      if (me.banned && !isSuperAdmin(me)) {
+        revokeTokensOf(me.login);
+        saveDb();
+        return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
+      }
+      const kindRaw = String(req.headers['x-file-kind'] || 'image');
+      const kind = kindRaw === 'video' ? 'video' : kindRaw === 'audio' ? 'audio' : 'image';
+      const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+      const ext = EXT_BY_MIME[mime] || (kind === 'video' ? 'mp4' : kind === 'audio' ? 'webm' : 'jpg');
+      const limit = MAX_UPLOAD[kind];
+      const fname = uid() + '.' + ext;
+      const tmp = path.join(UPLOAD_DIR, fname + '.part');
+      const finalPath = path.join(UPLOAD_DIR, fname);
+      const ws = fs.createWriteStream(tmp);
+      let size = 0, aborted = false;
+      req.on('data', c => {
+        size += c.length;
+        if (size > limit && !aborted) {
+          aborted = true;
+          req.unpipe(ws);
+          req.destroy();
+          ws.destroy();
+          try { fs.unlinkSync(tmp); } catch (e) {}
+          try { send(res, 400, { error: kind === 'video' ? 'Видео слишком большое (до 300 МБ)' : 'Файл слишком большой' }); } catch (e) {}
+        }
+      });
+      req.on('error', () => { if (!aborted) { ws.destroy(); try { fs.unlinkSync(tmp); } catch (e) {} } });
+      ws.on('error', () => { try { fs.unlinkSync(tmp); } catch (e) {} });
+      ws.on('finish', () => {
+        if (aborted) return;
+        try { fs.renameSync(tmp, finalPath); send(res, 200, { url: '/media/' + fname }); }
+        catch (e) { send(res, 500, { error: 'Не удалось сохранить файл' }); }
+      });
+      req.pipe(ws);
+      return;
+    }
+
     if (!p.startsWith('/api/')) { send(res, 404, { error: 'Не найдено' }); return; }
 
     const body = await readBody(req);
     const me = authUser(req);
 
-    // БАН: заблокированному пользователю запрещены ВСЕ действия,
-    // его токен аннулируется, фронт получит флаг banned и покажет окно бана
     if (me && me.banned && !isSuperAdmin(me)) {
       revokeTokensOf(me.login);
       saveDb();
@@ -206,7 +306,6 @@ const server = http.createServer(async (req, res) => {
       const password = String(body.password || '');
       const user = findUser(login);
       if (!user) return send(res, 401, { error: 'Неверный логин или пароль' });
-      // БАН: при входе забаненным — сразу окно бана (фронт видит флаг banned)
       if (user.banned && !isSuperAdmin(user))
         return send(res, 403, { banned: true, error: 'Аккаунт заблокирован администратором' });
       if (typeof user.pass === 'string' && user.pass) {
@@ -334,10 +433,8 @@ const server = http.createServer(async (req, res) => {
       const photo = String(body.photo || '');
       const video = String(body.video || '');
       if (!text && !photo && !video) return send(res, 400, { error: 'Пост не может быть пустым' });
-      if (photo && !checkMedia(photo, 'data:image/', 900000))
-        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
-      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
-        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
+      if (photo && !okMediaRef(photo, 'image')) return send(res, 400, { error: 'Некорректное фото' });
+      if (video && !okMediaRef(video, 'video')) return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
       let groupId = '';
       if (body.groupId) {
         const g = findGroup(String(body.groupId));
@@ -408,10 +505,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && p === '/api/stories') {
       const photo = String(body.photo || '');
       const text = String(body.text || '').trim().slice(0, 100);
-      if (!photo || !photo.startsWith('data:image/'))
+      if (!photo || !okMediaRef(photo, 'image'))
         return send(res, 400, { error: 'Прикрепите фото для истории' });
-      if (photo.length > 900000)
-        return send(res, 400, { error: 'Фото слишком большое, попробуйте другое' });
       db.stories = activeStories();
       db.stories.push({ id: uid(), author: me.login, photo, text, time: Date.now() });
       saveDb();
@@ -428,7 +523,6 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true });
     }
 
-    // ---- поиск: люди + группы + каналы ----
     if (req.method === 'GET' && p === '/api/search') {
       const q = (u.searchParams.get('q') || '').trim().toLowerCase();
       if (!q) return send(res, 200, { users: [], groups: [] });
@@ -479,7 +573,8 @@ const server = http.createServer(async (req, res) => {
         const unread = msg.to === me.login && !msg.read ? 1 : 0;
         if (!dialogs[partner]) dialogs[partner] = { partner, text: '', time: 0, fromMe: false, unread: 0 };
         if (dialogs[partner].time <= msg.time) {
-          dialogs[partner].text = msg.text;
+          dialogs[partner].text = msg.text
+            || (msg.photo ? '📷 Фото' : msg.video ? '🎬 Видео' : msg.audio ? '🎙 Голосовое' : '');
           dialogs[partner].time = msg.time;
           dialogs[partner].fromMe = msg.from === me.login;
         }
@@ -493,7 +588,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && (m = p.match(/^\/api\/messages\/(.+)$/))) {
-      const partner = decodeURIComponent(m[1]);
+      // Приводим логин партнёра к каноническому виду (учёт регистра)
+      const pRaw = decodeURIComponent(m[1]);
+      const pUser = findUser(pRaw);
+      const partner = pUser ? pUser.login : pRaw;
       let changed = false;
       const msgs = db.messages
         .filter(x => (x.from === me.login && x.to === partner) || (x.from === partner && x.to === me.login))
@@ -519,12 +617,10 @@ const server = http.createServer(async (req, res) => {
       const target = findUser(to);
       if (!target) return send(res, 404, { error: 'Пользователь не найден' });
       if (!text && !photo && !video && !audio) return send(res, 400, { error: 'Пустое сообщение' });
-      if (photo && !checkMedia(photo, 'data:image/', 900000))
-        return send(res, 400, { error: 'Фото слишком большое' });
-      if (video && !checkMedia(video, 'data:video/', MAX_VIDEO_B64))
-        return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
-      if (audio && !(audio.startsWith('data:audio/') && audio.length < 2000000))
-        return send(res, 400, { error: 'Голосовое слишком длинное (до ~1 минуты)' });
+      if (photo && !okMediaRef(photo, 'image')) return send(res, 400, { error: 'Некорректное фото' });
+      if (video && !okMediaRef(video, 'video')) return send(res, 400, { error: 'Видео слишком большое (до 300 МБ)' });
+      if (audio && !(audio.startsWith('/media/') || (audio.startsWith('data:audio/') && audio.length < 2000000)))
+        return send(res, 400, { error: 'Голосовое слишком длинное' });
       db.messages.push({ id: uid(), from: me.login, to: target.login, text, photo, video, audio, read: false, time: Date.now() });
       saveDb();
       return send(res, 200, { ok: true });
@@ -557,7 +653,6 @@ const server = http.createServer(async (req, res) => {
 
       const target = findUser(String(body.login || ''));
 
-      // БАН: при разбане/бане сбрасываем токены — забаненный вылетает сразу
       if (req.method === 'POST' && p === '/api/admin/ban') {
         if (!target) return send(res, 404, { error: 'Пользователь не найден' });
         if (target.login === me.login) return send(res, 400, { error: 'Нельзя забанить самого себя' });
